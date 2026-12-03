@@ -4,6 +4,30 @@ All notable changes to the **Live Video Wallpaper** Windhawk mod will be documen
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.2-ext] - 2026-12-04
+
+### ❄️ Cold-Boot, Swap Chain & First-Frame Reliability
+- **Periodic `WorkerW` Re-Probing & Swap Chain Rebuild:** Added periodic `WM_SPAWN_WORKER` re-probing in `PinBehindTargetWindow()` during early boot and triggered a DXGI flip-model swap chain rebuild when transitioning from top-level fallback to `WorkerW` child mode.
+- **Bounded Load Timeout (`15s` / 3 Retries):** Gated startup timeout checks on `EVENT_CANPLAY` with a 15-second cold-boot allowance and capped `CheckLoadTimeout()` retries at 3 attempts to prevent infinite recovery loops on unsupported codecs.
+- **First-Frame Presentation While Paused:** Re-armed the render timer inside `OnCanPlay()` and forced a paused-frame redraw upon `WorkerW` attachment so the opening frame renders immediately on `explorer.exe` restarts or laptop battery mode without toggling `Ctrl + Alt + D`.
+
+### 🎞️ Persistent File Selection & Safe `Ctrl+Alt+G` Video Selection
+- **Registry-Backed `Ctrl + Alt + G` Persistence:** Persisted interactive file-picker selections to `HKCU\Software\Windhawk\LiveVideoWallpaper`, prevented unrelated Windhawk setting updates from reverting to older `videoPath` values, and guarded `g_pathLock` access if the mod unloads while the file dialog is open.
+- **Safe `Ctrl+Alt+G` Video Selection:** Saved interactive file-picker selections to the registry so chosen wallpapers persist across reboots and Explorer restarts, prevented unrelated Windhawk setting updates from reverting to the older `videoPath` field, and guarded critical section access if the mod is unloaded while the file dialog is open.
+
+### 🎛️ Playback Controls, Hotkeys & Settings UX
+- **Visibility State Synchronization (`Ctrl + Alt + H`):** Tracked `pausedForHidden` across `UpdatePlaybackState()` and `Recover()` so hidden wallpapers remain cleanly paused and muted across focus changes and GPU device resets.
+- **Added 24 FPS Option & QPC Frame-Pacing:** Added 24 FPS to the **Target Frame Rate (FPS)** dropdown (`Monitor / VSync`, `60`, `30`, `24`, `15`) and refined QPC frame-pacing thresholds to reduce buffer-rotation stutter at lower frame-rate caps.
+- **Flexible Volume Input & Opt-In Profiler Hotkey:** Updated **Audio Volume** to accept exact `0–100` numeric values, kept `Ctrl + Alt + G` and `Ctrl + Alt + H` permanently enabled without extra setting toggles, and made `Ctrl + Alt + D` opt-in (disabled by default) to prevent shortcut conflicts.
+
+### 🔬 Thread-Safe Profiler & DXGI Flip-Model Compatibility
+- **Thread-Safe Section Timers:** Protected profiler section registration with `SRWLOCK` and `thread_local` call stacks to eliminate cross-thread contention.
+- **DXGI Flip-Model GDI Staging & Paused HUD Redraws:** Routed GDI overlay rendering through an offscreen `D3D11_RESOURCE_MISC_GDI_COMPATIBLE` staging texture for DXGI flip-model compatibility and enabled instant HUD redraws while playback is paused.
+
+---
+
+---
+
 ## [1.1.1] - 2026-07-22
 
 ### ❄️ Cold-Boot & Startup Reliability Fixes
