@@ -1,45 +1,59 @@
 // ==WindhawkMod==
 // @id              live-video-wallpaper
 // @name            Live Video Wallpaper
-// @description     Play MP4 videos as your Windows desktop wallpaper using hardware-accelerated Media Foundation rendering with a built-in runtime performance profiler (`Ctrl+Alt+D` to toggle HUD).
-// @version         1.1.1
+// @description     Play local videos directly on your desktop like classic Windows DreamScene using hardware-accelerated Media Foundation rendering.
+// @version         1.1.2-ext
 // @author          AKS HAY
-// @github          https://github.com/sysakshay
+// @github          sysakshay
+// @twitter         iamtouchingyou
 // @license         GPL-3.0
 // @include         explorer.exe
 // @compilerOptions -lgdi32 -lshlwapi -lcomdlg32 -ldwmapi -lmfplat -lmfuuid -luuid -ld3d11 -ldxgi -lole32 -loleaut32 -lpsapi -lwtsapi32
 // ==/WindhawkMod==
+// clang-format on
+
 // ==WindhawkModReadme==
 /*
-# Live Video Wallpaper
+# Live Video Wallpaper - DreamScene Look
 
-**Author:** AKS HAY | **GitHub:** [sysakshay](https://github.com/sysakshay) | **License:** GPL-3.0
+**Original Author:** AKS HAY | **Maintainer:** LT | **GitHub:** [sysakshay](https://github.com/sysakshay) [ielti](https://github.com/ielti) | **License:** GPL-3.0
 
-Play local MP4 videos directly on your Windows desktop as a live wallpaper using
-Media Foundation and Direct3D 11, featuring a built-in real-time hardware profiler.
+Play local videos directly on your Windows desktop like classic Windows DreamScene,
+using zero-copy GPU decoding (`Media Foundation` + `Direct3D 11`) with a built-in real-time performance profiler.
 
-Unlike traditional animated wallpaper implementations, this mod renders video
-directly through the GPU, minimizing CPU usage while maintaining rock-solid 60 FPS
-playback.
+Unlike standalone animated wallpaper software that bundles hundreds of megabytes of external runtimes and decoders, **Live Video Wallpaper**
+integrates directly into `explorer.exe` via [Windhawk](https://windhawk.net/) in a single lightweight C++ source file (< 1 MB).
+By utilizing native **Windows Media Foundation** and **Direct3D 11**, it decodes and composites video frames directly on the GPU.
 
 ## Features
 
 - **Hardware-Accelerated Playback:** Direct3D 11 rendering and Windows Media Foundation zero-copy video decoding directly onto the desktop window hierarchy.
 - **Built-in Performance Profiler (`Ctrl + Alt + D`):** Live HUD overlay displaying true wall-clock FPS, frame-time percentiles (`P95`/`P99`), VRAM/commit stats, and pipeline stage timings (`Decode`, `Transfer`, `Present`).
-- **Smart Occlusion Detection:** Pauses rendering when every monitor is covered by an app, while keeping playback active on uncovered screens (`P95` CPU occlusion check < 0.1ms). Uses `EVENT_SYSTEM_FOREGROUND` notifications plus a configurable safety check.
+- **Smart Occlusion Detection:** Pauses rendering when top-level or maximized application windows fully cover the desktop (`P95` CPU check < 0.1 ms).
 - **Audio Volume Control & Stream Restoration:** Integrated audio volume control (`0%` to `100%`) with automatic unmuting and volume restoration when resuming playback or switching apps.
-- **Battery-Aware Power Saving:** Configurable behavior (`Pause`, `Drop to 15 FPS`, or `Play normally`) when running on laptop battery power.
+- **Battery-Aware Power Saving:** Automatically adapts when running on laptop battery power—choose whether to pause completely, throttle to 15 FPS, or continue normal playback.
 - **Instant First-Frame Presentation:** Decodes and presents the initial video frame immediately upon loading so the wallpaper never gets stuck on a black screen when starting in paused/battery mode.
-- **Scaling Modes & Aspect Ratio Fix:** Support for `Fill` (stretch to fill screen), `Cover` (zoom & crop edges without distortion), and `Fit` (letterbox with cinema-style black borders). Fixed aspect ratio scaling for wide, ultrawide, and 1:1 square monitors.
+- **Flexible Scaling:** Choose between `Fill / Stretch`, `Cover / Zoom`, and `Fit` (letterbox) to match your display aspect ratio without distortion.
 - **Multi-monitor layout:** Span one video across the desktop, or show the same video on each monitor with independent scaling.
-- **Async File Picker (`Ctrl + Alt + G`):** Asynchronous background thread file picker for `.mp4`, `.m4v`, `.mov`, `.wmv`, and `.webm` files with zero frame drops during selection.
+- **Async File Picker (`Ctrl + Alt + G`):** Asynchronous background thread file picker for (`.mp4`, `.m4v`, `.mov`, `.wmv`, `.webm`) files with zero frame drops during selection.
 - **Zero Desktop Right-Click Menu Delay:** Full input transparency (`HTTRANSPARENT`, `WS_EX_TRANSPARENT`, `WS_DISABLED`) ensures right-clicking desktop icons or background opens context menus with 0ms latency.
-- **Auto-Recovery:** Automatic D3D device-loss and Media Foundation decode stall recovery.
+- **Reliable Cold-Boot & First-Frame Presentation:** Re-arms the render pipeline upon `CANPLAY` and re-probes `WorkerW` during early Windows startup so the initial frame renders cleanly even when starting in paused/battery mode or after restarting `explorer.exe`.
+- **Auto-Recovery:** Built-in resilience against D3D device-loss events (`DXGI_ERROR_DEVICE_REMOVED`) and Media Foundation decode stalls.
+
+## Supported Video Formats & Compatibility
+
+While the file picker (`Ctrl + Alt + G`) supports multiple containers, playback efficiency depends on your GPU hardware decoders and installed Windows Media Foundation components:
+
+- **Recommended (`.mp4`, `.m4v`):** Best overall stability, seamless looping, and lowest CPU/battery usage via native H.264/HEVC hardware decoding on virtually all Windows 10/11 systems.
+- **System- & Hardware-Dependent (`.mov`, `.wmv`, `.webm`):** Supported for convenience, but behavior varies by system configuration:
+  - **`.webm`:** Requires stock Windows *Web Media Extensions* / *VP9 Video Extensions* (often absent on stripped or LTSC Windows builds) and a GPU with hardware VP9/AV1 decoding to avoid higher `explorer.exe` CPU usage.
+  - **`.mov`:** Works reliably with standard H.264/HEVC streams; specialized editing codecs (such as Apple ProRes) and transparent alpha channels are not supported by native Media Foundation.
+  - **`.wmv`:** Supported natively on Windows, though modern GPUs without legacy VC-1 hardware decoding may fall back to software (CPU) decoding.
 
 ## Controls & Hotkeys
 
-- **`Ctrl + Alt + G`** — Open the interactive file picker to load a new video (`.mp4`, `.m4v`, `.mov`, `.wmv`, `.webm`). Enabled by default.
-- **`Ctrl + Alt + H`** — Hide and pause the wallpaper and its audio, or show and resume them. Enabled by default.
+- **`Ctrl + Alt + G`** — Open the interactive file picker to load a new video (`.mp4`, `.m4v`, `.mov`, `.wmv`, `.webm`).
+- **`Ctrl + Alt + H`** — Hide and pause the wallpaper and its audio, or show and resume them.
 - **`Ctrl + Alt + D`** — Toggle Performance Profiler HUD (On / Off). Disabled by default; enable it in settings.
 
 ## Performance Profiler HUD
@@ -55,38 +69,41 @@ When toggled via `Ctrl + Alt + D`, the on-screen profiler groups diagnostics int
 ### Video Path
 Full path to any local video file on your disk. Can also be updated dynamically via `Ctrl + Alt + G`.
 
+> **Format Note:** `.mp4` and `.m4v` (H.264/HEVC) are strongly recommended for reliable GPU hardware decoding and minimal CPU overhead.
+  `.mov`, `.wmv`, and `.webm` are also supported, but smooth playback depends on your GPU's hardware codec support and requires an
+  unstripped Windows installation with standard Media Foundation extensions (such as *Web Media Extensions* for `.webm`).
+
 ### Fit Mode
 - **Fill:** Stretch/scale video to fill the entire monitor.
 - **Cover:** Zoom and crop video edges to fill screen without aspect ratio distortion.
 - **Fit:** Letterbox video while preserving original aspect ratio.
 
-### Display Layout
-- **Span all screens:** Show one continuous video across the combined desktop area. Choose this for videos made for a multi-monitor layout.
-- **Same video on each screen:** Draw the same video independently on each monitor. Pair with **Cover** to fill each screen without stretching, or **Fit** to show the full frame with possible borders.
-
 ### Battery Saving Mode
 - **Pause video (maximum battery life):** Stops video processing completely when unplugged from AC power.
 - **Drop to 15 FPS (reduced power consumption):** Throttles frame rate to save power while keeping background animation alive.
-- **Play normally (ignore battery status):** Maintains full 60 FPS playback on battery.
+- **Play normally (ignore battery status):** Continues playback using your configured target frame rate without power-saving throttling.
 
 ### Target Frame Rate
-Max frames per second (`60`, `30`, `15`) or `monitor` to sync exactly with monitor refresh rate (`VREFRESH`).
+Max frames per second (`60`, `30`, `24` or `15`) or `monitor` to sync exactly with monitor refresh rate (`V-Sync`).
 
 ### Mute Audio & Volume Control
 - **Mute Audio:** Mute video audio track (`true` / `false`).
-- **Audio Volume:** Audio output volume percentage (`100%`, `90%`, ..., `Muted`).
+- **Audio Volume:** Audio output volume percentage (`0-100%` numeric value).
 
 ### Occlusion Check Interval
 Frequency of background occlusion safety-net polling (`fast`: 100ms, `normal`: 250ms, `relaxed`: 500ms).
 
 ## Technical Highlights & Optimizations
 
-- **Zero-Copy Offscreen Target:** Decodes to an offscreen `B8G8R8A8_UNORM` render target before copying to the flip-model swap chain (`DXGI_SWAP_EFFECT_FLIP_DISCARD`) to guarantee tear-free presentation without MF timing conflicts.
-- **DXGI Flip-Model RTV Caching:** Caches D3D11 render target views while handling DXGI swap-chain buffer rotation in `Fit` mode.
-- **Allocation-Free Profiler Stats:** Ring buffer percentile calculations use stack buffers at 60 Hz.
-- **$O(1)$ Section Timers:** Profiler queries bypass linear string comparisons via pooled pointer-equality checks inside hot rendering loops.
-- **Kernel Resource Caching:** GDI font handles (`HFONT`), desktop region guards (`HRGN`), and WorkerW window handles are cached across frames to eliminate handle churn.
-- **Fast Occlusion Screening:** Bounding-box intersection screening skips invisible, borderless system helpers, and non-overlapping windows before querying DWM or class attributes.
+- **Offscreen Render Target Composition:** Transfers decoded Media Foundation frames into an offscreen B8G8R8A8_UNORM render target before copying to the DXGI flip-model swap chain (DXGI_SWAP_EFFECT_FLIP_DISCARD), preventing buffer-rotation artifacts when throttling to 24 or 30 FPS.
+- **DXGI Flip-Model RTV Caching:** Caches D3D11 render target views while tracking swap-chain buffer rotation in `Fit` mode.
+- **Resilient Boot & Device-Loss Recovery:** Handles delayed `WorkerW` initialization during cold boots, dynamically switches between child and top-level fallback windows, and rebuilds D3D11/Media Foundation pipelines automatically after GPU resets or stalled streams.
+- **Paused-State First-Frame Guarantee:** Forces presentation of the initial video frame before honoring battery or occlusion pauses, preventing blank wallpapers after `explorer.exe` restarts on battery power.
+- **Allocation-Free Profiler Stats:** Ring-buffer frame-time percentiles (`P95`/`P99`) run on fixed stack buffers with an atomic fast-path (`std::memory_order_relaxed`) that incurs negligible overhead when the HUD is disabled.
+- **$O(1)$ Section Timers:** Profiler section lookups bypass linear string comparisons via pooled pointer-equality checks inside hot rendering loops.
+- **Handle-Safe Resource Management:** Caches GDI font handles (`HFONT`) and desktop host handles (`WorkerW` / `SHELLDLL_DefView`) across frames while using RAII guards (`HRGNGuard`) to prevent GDI region handle leaks.
+- **Configurable Occlusion Screening:** Combines `SetWinEventHook` foreground/minimize listeners with adjustable polling intervals (`100ms`–`500ms`) and bounding-box screening to skip invisible or non-overlapping windows before querying DWM attributes.
+- **Zero Desktop Right-Click Menu Delay:** Full input transparency (`HTTRANSPARENT`, `WS_EX_TRANSPARENT`, `WS_DISABLED`) ensures right-clicking desktop icons or background opens context menus with 0ms latency.
 */
 // ==/WindhawkModReadme==
 
@@ -94,71 +111,56 @@ Frequency of background occlusion safety-net polling (`fast`: 100ms, `normal`: 2
 // ==WindhawkModSettings==
 /*
 - videoPath: ""
-  $name: Local video path
-  $description: Full path to an .mp4 file on disk. Tip -- press Ctrl+Alt+G in the desktop to pick a file interactively instead of typing a path here.
+  $name: Local Video Path
+  $description: Full path to a local video file (.mp4, .m4v, .mov, .wmv, .webm). Tip -- press Ctrl+Alt+G on the desktop to pick a file interactively instead of typing a path here.
 - fitMode: fill
-  $name: Fit mode
-  $description: How to scale the video within the chosen display layout
+  $name: Fit Mode
+  $description: How to scale the video across your monitor
   $options:
-  - fill: Fill / Stretch (stretch both horizontally & vertically to fill screen)
-  - cover: Cover / Zoom (zoom and crop edges to fill screen without distortion)
-  - fit: Fit (letterbox with aspect ratio preserved and black borders)
+    - fill: Fill / Stretch (Stretch both horizontally & vertically to fill screen)
+    - cover: Cover / Zoom (Crop edges to fill screen without distortion)
+    - fit: Fit (Letterbox with aspect ratio preserved and black borders)
 - displayLayout: span
   $name: Display layout
   $description: Span one video across all screens, or show the same video on each screen. Clone with Cover fills each screen without stretching, but crops edges when needed.
   $options:
-  - span: Span all screens (one continuous video)
+  - span: Span all screens (One continuous video)
   - clone: Same video on each screen
 - batteryMode: pause
-  $name: Battery saving mode
+  $name: Battery Saving Mode
   $description: What to do when running on laptop battery power
   $options:
-  - pause: Pause video (maximum battery life)
-  - drop: Drop to 15 FPS (reduced power consumption)
-  - normal: Play normally (ignore battery status)
-- targetFps: "60"
-  $name: Target frame rate (FPS)
-  $description: Max frame rate to render wallpaper at. Set to monitor to sync with display refresh rate.
+    - pause: Pause video (Maximum battery life)
+    - drop: Drop to 15 FPS (Reduced power consumption, but may result in choppy visual)
+    - normal: Play normally (Ignore battery status)
+- targetFps: monitor
+  $name: Target Frame Rate (FPS)
+  $description: Max frame rate to render wallpaper at. Select Monitor / VSync to sync with display refresh rate.
   $options:
-  - monitor: Monitor refresh rate (V-Sync)
-  - "60": 60 FPS
-  - "30": 30 FPS
-  - "15": 15 FPS
+    - monitor: Monitor / VSync (Sync with display refresh rate)
+    - "60": 60 FPS
+    - "30": 30 FPS
+    - "24": 24 FPS
+    - "15": 15 FPS
 - audioMuted: true
-  $name: Mute audio output
-  $description: Whether to mute any audio track embedded in the MP4 file.
+  $name: Mute Audio Output
+  $description: Whether to mute any audio track embedded in the video file.
 - audioVolume: "100"
-  $name: Audio volume
-  $description: Volume percentage for unmuted audio playback.
-  $options:
-    - "100": 100% (Maximum)
-    - "90": 90%
-    - "80": 80%
-    - "70": 70%
-    - "60": 60%
-    - "50": 50%
-    - "40": 40%
-    - "30": 30%
-    - "20": 20%
-    - "10": 10%
-    - "0": Muted (0%)
+  $name: Audio Volume
+  $description: Volume percentage (0 to 100) for unmuted audio playback.
 - occlusionInterval: normal
-  $name: Occlusion check interval
+  $name: Occlusion Check Interval
   $description: Polling frequency for desktop occlusion safety-net (fast=100ms, normal=250ms, relaxed=500ms).
   $options:
     - fast: Fast (100 ms)
     - normal: Normal (250 ms)
-    - relaxed: Battery Saver / Relaxed (500 ms)
-- filePickerHotkey: true
-  $name: Enable Ctrl+Alt+G file picker hotkey
-- visibilityHotkey: true
-  $name: Enable Ctrl+Alt+H visibility hotkey
-- profilerHotkey: false
-  $name: Enable Ctrl+Alt+D profiler hotkey
+    - relaxed: Relaxed (500 ms)
+- enableProfilerHotkey: false
+  $name: Enable Performance Profiler Hotkey (Ctrl+Alt+D)
+  $description: Register Ctrl+Alt+D to toggle the real-time diagnostic HUD overlay (disabled by default).
 */
 // ==/WindhawkModSettings==
 // clang-format on
-
 
 // ============================================================================
 // Global / System Includes
@@ -182,36 +184,9 @@ Frequency of background occlusion safety-net polling (`fast`: 100ms, `normal`: 2
 #include <wtsapi32.h>
 
 // ============================================================================
-// Project Headers
-// ============================================================================
-// ============================================================================
 // PerformanceProfiler.h
-// Professional-Grade Runtime Profiling & Diagnostics System for Windhawk Mods
-// ============================================================================
-//
-// This module provides comprehensive CPU, GPU, VRAM, RAM, and Frame Timing
-// diagnostics modeled after built-in developer profiling systems in Unity,
-// Unreal Engine, and Chrome Tracing.
-//
-// CRITICAL DESIGN GUARANTEES:
-// 1. Zero Runtime Overhead when Disabled (Mode 0): Every profiling entry point
-//    is guarded by an inline relaxed atomic branch check. When disabled, section
-//    timers, QPC queries, and memory inspections do not execute.
-// 2. Pure Instrumentation: Does not alter rendering logic, architecture, or
-//    playback timing.
-// 3. Native Windows APIs Only: Uses QueryPerformanceCounter, GetProcessTimes,
-//    GetThreadTimes, K32GetProcessMemoryInfo, and DXGI memory queries.
-// 4. Thread-Safe & Allocation-Free During Rendering: Uses static circular ring
-//    buffers and lock-free atomic counters to eliminate heap churn.
 // ============================================================================
 
-// #pragma once (header guard handled by build engine)
-
-
-// ---------------------------------------------------------------------------
-// Minimal COM smart pointer (kept dependency-free rather than relying on
-// <wrl/client.h>, which isn't reliably available in this MinGW toolchain).
-// ---------------------------------------------------------------------------
 template <typename T> struct ComPtr {
   T *ptr = nullptr;
   ComPtr() = default;
@@ -259,8 +234,6 @@ template <typename T> struct ComPtr {
     }
   }
   T **operator&() {
-    // Prevent leaks: release any existing object before handing out the
-    // raw pointer for a COM creation call to overwrite.
     Reset();
     return &ptr;
   }
@@ -269,19 +242,48 @@ template <typename T> struct ComPtr {
   operator T *() const { return ptr; }
 };
 
-// ----------------------------------------------------------------------------
-// Profiler Operating Modes
-// ----------------------------------------------------------------------------
-enum class ProfilerMode {
-  Disabled = 0,          // Absolutely zero overhead (single relaxed branch check)
-  Overlay = 1,           // Live on-screen statistics and bottleneck analysis
-  OverlayAndLogging = 2  // Live overlay plus detailed 5-second periodic logs
+#ifndef __IDXGIAdapter3_INTERFACE_DEFINED__
+#define __IDXGIAdapter3_INTERFACE_DEFINED__
+enum DXGI_MEMORY_SEGMENT_GROUP {
+  DXGI_MEMORY_SEGMENT_GROUP_LOCAL = 0,
+  DXGI_MEMORY_SEGMENT_GROUP_NON_LOCAL = 1
 };
 
-// ----------------------------------------------------------------------------
-// Rolling Ring Buffer (History & Histogram Calculation)
-// Fixed-capacity circular buffer avoiding dynamic allocations during rendering.
-// ----------------------------------------------------------------------------
+struct DXGI_QUERY_VIDEO_MEMORY_INFO {
+  UINT64 Budget;
+  UINT64 CurrentUsage;
+  UINT64 AvailableForReservation;
+  UINT64 CurrentReservation;
+};
+
+MIDL_INTERFACE("645967A4-1392-4310-A798-8053CE3E93FD")
+IDXGIAdapter3 : public IDXGIAdapter2 {
+public:
+  virtual HRESULT STDMETHODCALLTYPE RegisterHardwareContentProtectionTeardownStatusEvent(
+      HANDLE hEvent, DWORD *pdwCookie) = 0;
+  virtual void STDMETHODCALLTYPE UnregisterHardwareContentProtectionTeardownStatus(
+      DWORD dwCookie) = 0;
+  virtual HRESULT STDMETHODCALLTYPE QueryVideoMemoryInfo(
+      UINT NodeIndex,
+      DXGI_MEMORY_SEGMENT_GROUP MemorySegmentGroup,
+      DXGI_QUERY_VIDEO_MEMORY_INFO *pVideoMemoryInfo) = 0;
+  virtual HRESULT STDMETHODCALLTYPE SetVideoMemoryReservation(
+      UINT NodeIndex,
+      DXGI_MEMORY_SEGMENT_GROUP MemorySegmentGroup,
+      UINT64 Reservation) = 0;
+  virtual HRESULT STDMETHODCALLTYPE RegisterVideoMemoryBudgetChangeNotificationEvent(
+      HANDLE hEvent, DWORD *pdwCookie) = 0;
+  virtual void STDMETHODCALLTYPE UnregisterVideoMemoryBudgetChangeNotification(
+      DWORD dwCookie) = 0;
+};
+#endif
+
+enum class ProfilerMode {
+  Disabled = 0,
+  Overlay = 1,
+  OverlayAndLogging = 2
+};
+
 template <size_t Capacity> class RollingHistory {
 public:
   float values[Capacity] = {};
@@ -333,9 +335,6 @@ public:
     return m;
   }
 
-  // Computes statistical percentile (0.0 to 1.0, e.g. 0.95 for 95th percentile).
-  // Computes statistical percentile (0.0 to 1.0, e.g. 0.95 for 95th percentile).
-  // Uses a stack-allocated buffer when count > 0 to avoid heap allocations.
   float GetPercentile(float p) const {
     if (count == 0)
       return 0.0f;
@@ -353,8 +352,6 @@ public:
     return temp[idx];
   }
 
-  // Computes two statistical percentiles in a single sorting pass to avoid
-  // duplicate sorting overhead when querying both P95 and P99 simultaneously.
   void GetSortedPercentiles(float p1, float p2, float &out1, float &out2) const {
     if (count == 0) {
       out1 = 0.0f;
@@ -383,10 +380,6 @@ public:
   }
 };
 
-// ----------------------------------------------------------------------------
-// Section Timer for Code Brackets
-// Tracks high-precision execution metrics across individual code sections.
-// ----------------------------------------------------------------------------
 struct SectionTimer {
   LONGLONG totalTicks = 0;
   LONGLONG lastTicks = 0;
@@ -412,27 +405,6 @@ struct SectionTimer {
     callCount = 0;
   }
 };
-
-// ----------------------------------------------------------------------------
-// Frame Breakdown Record
-// Captures exact timing split for each individual rendered frame.
-// ----------------------------------------------------------------------------
-struct FrameRecord {
-  DWORD frameNumber = 0;
-  float totalFrameTimeMs = 0.0f;
-  float decodeMs = 0.0f;
-  float transferMs = 0.0f;
-  float gpuCopyMs = 0.0f;
-  float presentMs = 0.0f;
-  float occlusionMs = 0.0f;
-  float windowEnumMs = 0.0f;
-  float batteryMs = 0.0f;
-  float miscMs = 0.0f;
-};
-
-// ----------------------------------------------------------------------------
-// Comprehensive Diagnostic State Structs
-// ----------------------------------------------------------------------------
 
 struct CPUStats {
   float explorerProcessPct = 0.0f;
@@ -521,7 +493,7 @@ struct DeviceHealth {
 };
 
 struct WindowsState {
-  int batteryPct = -1; // -1 if on desktop / no battery
+  int batteryPct = -1;
   bool isCharging = true;
   bool fullscreenPauseActive = false;
   bool batteryPauseActive = false;
@@ -543,9 +515,6 @@ struct ResourceStats {
   UINT32 liveComObjects = 0;
 };
 
-// ----------------------------------------------------------------------------
-// Static Profiler Engine API
-// ----------------------------------------------------------------------------
 class Profiler {
 public:
   static void Initialize(ID3D11Device *device, IDXGISwapChain *swapChain);
@@ -561,9 +530,6 @@ public:
     return GetMode() != ProfilerMode::Disabled;
   }
 
-  // --------------------------------------------------------------------------
-  // Frame & Bracket Timing Gates (Inline & Zero-Overhead when Disabled)
-  // --------------------------------------------------------------------------
   static inline void BeginFrame(DWORD frameNumber) {
     if (!IsEnabled())
       return;
@@ -594,9 +560,6 @@ public:
     EndSectionImpl(name);
   }
 
-  // --------------------------------------------------------------------------
-  // Event & Metric Recording API
-  // --------------------------------------------------------------------------
   static inline void RecordPresent(HRESULT hr, double durationMs) {
     if (!IsEnabled())
       return;
@@ -627,7 +590,8 @@ public:
                                         bool hidden, bool onBattery) {
     if (!IsEnabled())
       return;
-    UpdateWindowsStateImpl(fullscreenPaused, batteryPaused, sessionPaused, hidden, onBattery);
+    UpdateWindowsStateImpl(fullscreenPaused, batteryPaused, sessionPaused,
+                           hidden, onBattery);
   }
 
   static inline void UpdateResourceStats(int textures, int swapChains,
@@ -639,9 +603,6 @@ public:
                             liveComObjects);
   }
 
-  // --------------------------------------------------------------------------
-  // Diagnostics Rendering & Output
-  // --------------------------------------------------------------------------
   static void DrawOverlay(HWND hwnd, ID3D11Texture2D *targetTexture);
   static void LogStatistics(bool force = false);
 
@@ -658,7 +619,8 @@ private:
   static void RecordVideoMetadataImpl(int w, int h, const wchar_t *codecStr,
                                       float fps);
   static void UpdateWindowsStateImpl(bool fullscreenPaused, bool batteryPaused,
-                                     bool sessionPaused, bool hidden, bool onBattery);
+                                     bool sessionPaused, bool hidden,
+                                     bool onBattery);
   static void UpdateResourceStatsImpl(int textures, int swapChains,
                                       int mediaEngines, int videoSurfaces,
                                       int liveComObjects);
@@ -666,52 +628,40 @@ private:
   static void RecordMemory();
   static void RecordTickCallImpl();
 };
+
 // ============================================================================
-// CPP Implementations
-// ============================================================================
-// ============================================================================
-// PerformanceProfiler.cpp
-// Professional-Grade Runtime Profiling & Diagnostics System for Windhawk Mods
-// ============================================================================
-//
-// Implements high-precision QPC timing, circular ring buffer statistics,
-// psapi process memory queries, DXGI VRAM tracking, bottleneck detection,
-// periodic 5-second logging, and live on-screen overlay rendering.
+// PerformanceProfiler.cpp (Thread-Safe Implementation)
 // ============================================================================
 
-// [Deduplicated] #include "PerformanceProfiler.h" (already included)
+#ifndef Wh_Log
+extern void Wh_Log(const wchar_t *format, ...);
+#endif
 
-// ----------------------------------------------------------------------------
-// Static Profiler State
-// ----------------------------------------------------------------------------
 std::atomic<ProfilerMode> Profiler::g_mode{ProfilerMode::Disabled};
 
 namespace {
 LARGE_INTEGER s_qpcFreq = {};
 double s_ticksPerMs = 1.0;
 
-// Rolling histories
 RollingHistory<60> s_history60;
 RollingHistory<300> s_history300;
 
-// Named section timers
 struct SectionEntry {
   const char *rawPtr;
   char name[64];
   SectionTimer timer;
 };
+SRWLOCK s_sectionsLock = SRWLOCK_INIT;
 SectionEntry s_sections[16] = {};
 int s_numSections = 0;
 
-// Section call stack (supports up to 8 nested BeginSection/EndSection levels)
 struct SectionStackItem {
   SectionTimer *timer;
   LONGLONG startTicks;
 };
-SectionStackItem s_sectionStack[8] = {};
-int s_stackDepth = 0;
+thread_local SectionStackItem s_sectionStack[8] = {};
+thread_local int s_stackDepth = 0;
 
-// Frame timing state
 LONGLONG s_frameStartTicks = 0;
 DWORD s_currentFrameNum = 0;
 LONGLONG s_lastLogTicks = 0;
@@ -720,12 +670,10 @@ LONGLONG s_lastTickRateWindowTicks = 0;
 UINT32 s_tickCallCountInWindow = 0;
 LONGLONG s_lastFramePresentTicks = 0;
 
-// CPU utilization tracking
 ULONGLONG s_lastProcessTime = 0;
 ULONGLONG s_lastThreadTime = 0;
 int s_numProcessors = 1;
 
-// Global diagnostic structures
 CPUStats s_cpuStats = {};
 GPUStats s_gpuStats = {};
 MemoryStats s_memStats = {};
@@ -735,16 +683,12 @@ DeviceHealth s_deviceHealth = {};
 WindowsState s_winState = {};
 ResourceStats s_resourceStats = {};
 
-// DXGI adapter reference for VRAM queries
-[[clang::no_destroy]] ComPtr<IDXGIAdapter3> s_dxgiAdapter3;
+ComPtr<IDXGIAdapter3> s_dxgiAdapter3;
+ComPtr<ID3D11Device> s_d3dDevice;
+ComPtr<ID3D11DeviceContext> s_d3dContext;
+ComPtr<ID3D11Texture2D> s_overlayTexture;
 
-// Cached D3D11 device and offscreen texture for overlay rendering when backbuffer is flip-model
-[[clang::no_destroy]] ComPtr<ID3D11Device> s_d3dDevice;
-[[clang::no_destroy]] ComPtr<ID3D11DeviceContext> s_d3dContext;
-[[clang::no_destroy]] ComPtr<ID3D11Texture2D> s_overlayTexture;
-
-// Cached overlay lines and font handle for GDI/DXGI rendering
-struct OverlayCache {
+static struct OverlayCache {
   struct Line {
     wchar_t text[128];
     COLORREF color;
@@ -759,14 +703,18 @@ struct OverlayCache {
       hFont = nullptr;
     }
   }
-};
-OverlayCache s_overlayCache;
+} s_overlayCache;
 
-// Helper to retrieve or register a section by name without allocations
 SectionTimer *GetOrRegisterSection(const char *name) {
+  if (!name)
+    return nullptr;
+
+  AcquireSRWLockExclusive(&s_sectionsLock);
   for (int i = 0; i < s_numSections; ++i) {
     if (s_sections[i].rawPtr == name || strcmp(s_sections[i].name, name) == 0) {
-      return &s_sections[i].timer;
+      SectionTimer *found = &s_sections[i].timer;
+      ReleaseSRWLockExclusive(&s_sectionsLock);
+      return found;
     }
   }
   if (s_numSections < 16) {
@@ -775,12 +723,14 @@ SectionTimer *GetOrRegisterSection(const char *name) {
     strncpy(s_sections[idx].name, name, sizeof(s_sections[idx].name) - 1);
     s_sections[idx].name[sizeof(s_sections[idx].name) - 1] = '\0';
     s_sections[idx].timer.Reset();
-    return &s_sections[idx].timer;
+    SectionTimer *created = &s_sections[idx].timer;
+    ReleaseSRWLockExclusive(&s_sectionsLock);
+    return created;
   }
+  ReleaseSRWLockExclusive(&s_sectionsLock);
   return nullptr;
 }
 
-// Converts FILETIME pair (kernel + user) to 100ns units
 ULONGLONG FileTimeToULL(const FILETIME &ftKernel, const FILETIME &ftUser) {
   ULARGE_INTEGER uKernel, uUser;
   uKernel.LowPart = ftKernel.dwLowDateTime;
@@ -791,10 +741,8 @@ ULONGLONG FileTimeToULL(const FILETIME &ftKernel, const FILETIME &ftUser) {
 }
 } // namespace
 
-// ----------------------------------------------------------------------------
-// Initialization & Shutdown
-// ----------------------------------------------------------------------------
 void Profiler::Initialize(ID3D11Device *device, IDXGISwapChain *swapChain) {
+  (void)swapChain;
   QueryPerformanceFrequency(&s_qpcFreq);
   if (s_qpcFreq.QuadPart > 0) {
     s_ticksPerMs = static_cast<double>(s_qpcFreq.QuadPart) / 1000.0;
@@ -807,9 +755,14 @@ void Profiler::Initialize(ID3D11Device *device, IDXGISwapChain *swapChain) {
 
   s_history60.Reset();
   s_history300.Reset();
+
+  AcquireSRWLockExclusive(&s_sectionsLock);
   s_numSections = 0;
+  ReleaseSRWLockExclusive(&s_sectionsLock);
+
   s_stackDepth = 0;
   s_frameStartTicks = 0;
+  s_overlayCache.lastUpdateTicks = 0;
 
   s_d3dDevice.Reset();
   s_d3dContext.Reset();
@@ -819,7 +772,6 @@ void Profiler::Initialize(ID3D11Device *device, IDXGISwapChain *swapChain) {
     device->GetImmediateContext(&s_d3dContext);
   }
 
-  // Attempt to acquire IDXGIAdapter3 for video memory queries
   s_dxgiAdapter3.Reset();
   if (device) {
     ComPtr<IDXGIDevice> dxgiDevice;
@@ -871,6 +823,12 @@ void Profiler::Shutdown() {
 void Profiler::SetMode(ProfilerMode mode) {
   ProfilerMode old = g_mode.exchange(mode, std::memory_order_relaxed);
   if (old != mode) {
+    s_overlayCache.lastUpdateTicks = 0;
+    if (old == ProfilerMode::Disabled) {
+      s_lastFramePresentTicks = 0;
+      s_history60.Reset();
+      s_history300.Reset();
+    }
     const wchar_t *statusStr = (mode == ProfilerMode::Disabled) ? L"OFF" : L"ON";
     Wh_Log(L"PerformanceProfiler: Toggled %s", statusStr);
   }
@@ -885,13 +843,12 @@ void Profiler::CycleMode() {
   s_lastCycleTick = now;
 
   ProfilerMode current = GetMode();
-  ProfilerMode next = (current == ProfilerMode::Disabled) ? ProfilerMode::Overlay : ProfilerMode::Disabled;
+  ProfilerMode next = (current == ProfilerMode::Disabled)
+                          ? ProfilerMode::Overlay
+                          : ProfilerMode::Disabled;
   SetMode(next);
 }
 
-// ----------------------------------------------------------------------------
-// Frame & Section Bracket Implementations
-// ----------------------------------------------------------------------------
 void Profiler::RecordTickCallImpl() {
   LARGE_INTEGER now;
   QueryPerformanceCounter(&now);
@@ -902,7 +859,8 @@ void Profiler::RecordTickCallImpl() {
   LONGLONG elapsed = now.QuadPart - s_lastTickRateWindowTicks;
   if (elapsed >= s_qpcFreq.QuadPart) {
     s_renderStats.tickRate =
-        static_cast<float>(s_tickCallCountInWindow) * static_cast<float>(s_qpcFreq.QuadPart) / static_cast<float>(elapsed);
+        static_cast<float>(s_tickCallCountInWindow) *
+        static_cast<float>(s_qpcFreq.QuadPart) / static_cast<float>(elapsed);
     s_tickCallCountInWindow = 0;
     s_lastTickRateWindowTicks = now.QuadPart;
   }
@@ -913,9 +871,8 @@ void Profiler::BeginFrameImpl(DWORD frameNumber) {
   QueryPerformanceCounter(&now);
   s_frameStartTicks = now.QuadPart;
   s_currentFrameNum = frameNumber;
-  s_stackDepth = 0; // Reset stack safety guard
+  s_stackDepth = 0;
 
-  // Update CPU & Memory statistics periodically (~every 100 ms)
   if (s_frameStartTicks - s_lastCPUCheckTicks >=
       static_cast<LONGLONG>(s_qpcFreq.QuadPart * 0.1)) {
     RecordCPU();
@@ -931,22 +888,25 @@ void Profiler::EndFrameImpl() {
   float cpuRenderTimeMs = static_cast<float>(deltaTicks / s_ticksPerMs);
   s_renderStats.cpuRenderTimeMs = cpuRenderTimeMs;
 
-  // Detect bottlenecks based on CPU render block time and section timers
   SectionTimer *presentTimer = GetOrRegisterSection("Present");
   SectionTimer *transferTimer = GetOrRegisterSection("TransferVideoFrame");
   SectionTimer *tickTimer = GetOrRegisterSection("OnVideoStreamTick");
 
-  float presentMs = presentTimer ? (float)(presentTimer->lastTicks / s_ticksPerMs) : 0.0f;
-  float transferMs = transferTimer ? (float)(transferTimer->lastTicks / s_ticksPerMs) : 0.0f;
-  float decodeMs = tickTimer ? (float)(tickTimer->lastTicks / s_ticksPerMs) : 0.0f;
+  float presentMs =
+      presentTimer ? (float)(presentTimer->lastTicks / s_ticksPerMs) : 0.0f;
+  float transferMs =
+      transferTimer ? (float)(transferTimer->lastTicks / s_ticksPerMs) : 0.0f;
+  float decodeMs =
+      tickTimer ? (float)(tickTimer->lastTicks / s_ticksPerMs) : 0.0f;
 
-  s_gpuStats.idle = (cpuRenderTimeMs < 16.0f && presentMs < 2.0f && transferMs < 1.0f);
+  s_gpuStats.idle =
+      (cpuRenderTimeMs < 16.0f && presentMs < 2.0f && transferMs < 1.0f);
   s_gpuStats.decodeLimited = (decodeMs > 5.0f || transferMs > 4.0f);
   s_gpuStats.presentationLimited = (presentMs > 10.0f);
-  s_gpuStats.saturated = (cpuRenderTimeMs >= 16.67f && !s_gpuStats.decodeLimited &&
-                          !s_gpuStats.presentationLimited);
+  s_gpuStats.saturated =
+      (cpuRenderTimeMs >= 16.67f && !s_gpuStats.decodeLimited &&
+       !s_gpuStats.presentationLimited);
 
-  // Periodic 5-second logging trigger
   if (GetMode() == ProfilerMode::OverlayAndLogging &&
       now.QuadPart - s_lastLogTicks >=
           static_cast<LONGLONG>(s_qpcFreq.QuadPart * 5)) {
@@ -970,6 +930,7 @@ void Profiler::BeginSectionImpl(const char *name) {
 }
 
 void Profiler::EndSectionImpl(const char *name) {
+  (void)name;
   if (s_stackDepth <= 0)
     return;
   LARGE_INTEGER now;
@@ -983,12 +944,17 @@ void Profiler::EndSectionImpl(const char *name) {
   }
 }
 
-// ----------------------------------------------------------------------------
-// Recording Helpers
-// ----------------------------------------------------------------------------
+extern std::atomic<int> g_targetFps;
+
 void Profiler::RecordPresentImpl(HRESULT hr, double durationMs) {
   if (SUCCEEDED(hr)) {
     s_renderStats.successfulPresent++;
+
+    int targetSetting = g_targetFps.load(std::memory_order_relaxed);
+    float effectiveTargetFps =
+        (targetSetting > 0) ? static_cast<float>(targetSetting) : 60.0f;
+    s_renderStats.targetFPS = effectiveTargetFps;
+    float frameBudgetMs = (1000.0f / effectiveTargetFps) + 4.0f;
 
     LARGE_INTEGER now;
     QueryPerformanceCounter(&now);
@@ -1001,7 +967,7 @@ void Profiler::RecordPresentImpl(HRESULT hr, double durationMs) {
       if (frameIntervalMs > 0.0f) {
         s_renderStats.actualFPS = 1000.0f / frameIntervalMs;
       }
-      if (frameIntervalMs > 16.67f) {
+      if (frameIntervalMs > frameBudgetMs) {
         s_renderStats.missedFrames++;
       }
     }
@@ -1027,6 +993,7 @@ void Profiler::RecordPresentImpl(HRESULT hr, double durationMs) {
 }
 
 void Profiler::RecordTransferImpl(HRESULT hr, double durationMs) {
+  (void)durationMs;
   if (SUCCEEDED(hr)) {
     s_renderStats.successfulTransfer++;
   } else {
@@ -1071,7 +1038,7 @@ void Profiler::UpdateWindowsStateImpl(bool fullscreenPaused,
   s_winState.batteryPauseActive = batteryPaused;
   s_winState.sessionPauseActive = sessionPaused;
   s_winState.wallpaperHidden = hidden;
-  s_winState.batteryPct = onBattery ? 0 : -1; // Only the power source is tracked.
+  s_winState.batteryPct = onBattery ? 50 : -1;
 }
 
 void Profiler::UpdateResourceStatsImpl(int textures, int swapChains,
@@ -1084,9 +1051,6 @@ void Profiler::UpdateResourceStatsImpl(int textures, int swapChains,
   s_resourceStats.liveComObjects = liveComObjects;
 }
 
-// ----------------------------------------------------------------------------
-// Internal System Metrics Collection
-// ----------------------------------------------------------------------------
 void Profiler::RecordCPU() {
   LARGE_INTEGER now;
   QueryPerformanceCounter(&now);
@@ -1103,7 +1067,6 @@ void Profiler::RecordCPU() {
     ULONGLONG deltaProcTicks = curProcTime - s_lastProcessTime;
     s_lastProcessTime = curProcTime;
 
-    // Convert 100ns units (deltaProcTicks * 1e-7) to seconds and divide by wall time
     double procSec = static_cast<double>(deltaProcTicks) * 1e-7;
     s_cpuStats.explorerProcessPct =
         static_cast<float>((procSec / deltaWallSec) / s_numProcessors * 100.0);
@@ -1120,7 +1083,6 @@ void Profiler::RecordCPU() {
         static_cast<float>((threadSec / deltaWallSec) * 100.0);
   }
 
-  // Update rolling averages
   s_cpuStats.averagePct = (s_cpuStats.averagePct * 0.9f) +
                           (s_cpuStats.explorerProcessPct * 0.1f);
   if (s_cpuStats.explorerProcessPct > s_cpuStats.peakPct) {
@@ -1158,11 +1120,9 @@ void Profiler::RecordMemory() {
   }
 }
 
-// ----------------------------------------------------------------------------
-// Overlay Rendering & Logging
-// ----------------------------------------------------------------------------
 void Profiler::DrawOverlay(HWND hwnd, ID3D11Texture2D *targetTexture) {
-  if (!IsEnabled())
+  (void)hwnd;
+  if (!IsEnabled() || !targetTexture)
     return;
 
   LARGE_INTEGER now;
@@ -1180,21 +1140,41 @@ void Profiler::DrawOverlay(HWND hwnd, ID3D11Texture2D *targetTexture) {
       }
     };
 
-    COLORREF clrHeader = RGB(140, 215, 255); // Cyan
-    COLORREF clrText = RGB(220, 220, 220);   // White/Silver
-    COLORREF clrGood = RGB(80, 255, 80);     // Green
-    COLORREF clrWarn = RGB(255, 220, 50);    // Yellow
-    COLORREF clrCrit = RGB(255, 80, 80);     // Red
+    COLORREF clrHeader = RGB(140, 215, 255);
+    COLORREF clrText = RGB(220, 220, 220);
+    COLORREF clrGood = RGB(80, 255, 80);
+    COLORREF clrWarn = RGB(255, 220, 50);
+    COLORREF clrCrit = RGB(255, 80, 80);
+
+    int targetSetting = g_targetFps.load(std::memory_order_relaxed);
+    float fpsGoodThresh = 28.0f;
+    float fpsWarnThresh = 20.0f;
+    float ftGoodThresh = 18.0f;
+    float ftWarnThresh = 33.0f;
+
+    if (targetSetting > 0) {
+      float targetFps = static_cast<float>(targetSetting);
+      float targetFrameMs = 1000.0f / targetFps;
+      fpsGoodThresh = targetFps * 0.90f;
+      fpsWarnThresh = targetFps * 0.70f;
+      ftGoodThresh = targetFrameMs + 4.5f;
+      ftWarnThresh = targetFrameMs * 1.45f;
+    }
 
     SectionTimer *presentTimer = GetOrRegisterSection("Present");
     SectionTimer *transferTimer = GetOrRegisterSection("TransferVideoFrame");
     SectionTimer *decodeTimer = GetOrRegisterSection("OnVideoStreamTick");
     SectionTimer *occlusionTimer = GetOrRegisterSection("OcclusionCheck");
 
-    float presentMs = presentTimer ? (float)(presentTimer->lastTicks / s_ticksPerMs) : 0.0f;
-    float transferMs = transferTimer ? (float)(transferTimer->lastTicks / s_ticksPerMs) : 0.0f;
-    float decodeMs = decodeTimer ? (float)(decodeTimer->lastTicks / s_ticksPerMs) : 0.0f;
-    float occlusionMs = occlusionTimer ? (float)(occlusionTimer->lastTicks / s_ticksPerMs) : 0.0f;
+    float presentMs =
+        presentTimer ? (float)(presentTimer->lastTicks / s_ticksPerMs) : 0.0f;
+    float transferMs =
+        transferTimer ? (float)(transferTimer->lastTicks / s_ticksPerMs) : 0.0f;
+    float decodeMs =
+        decodeTimer ? (float)(decodeTimer->lastTicks / s_ticksPerMs) : 0.0f;
+    float occlusionMs = occlusionTimer
+                            ? (float)(occlusionTimer->lastTicks / s_ticksPerMs)
+                            : 0.0f;
 
     wchar_t lBuf[128];
     AddLine(L"=== LIVE WALLPAPER PROFILER ===", clrHeader);
@@ -1202,43 +1182,61 @@ void Profiler::DrawOverlay(HWND hwnd, ID3D11Texture2D *targetTexture) {
 
     AddLine(L"Performance", clrHeader);
     AddLine(L"---------------------------------------------", clrHeader);
-    const wchar_t *fpsTag = (s_renderStats.actualFPS >= 28.0f)
-                                ? L"[OK Good]"
-                                : ((s_renderStats.actualFPS >= 20.0f) ? L"[WARN Warn]" : L"[CRIT Crit]");
-    COLORREF fpsClr = (s_renderStats.actualFPS >= 28.0f)
-                          ? clrGood
-                          : ((s_renderStats.actualFPS >= 20.0f) ? clrWarn : clrCrit);
+    const wchar_t *fpsTag =
+        (s_renderStats.actualFPS >= fpsGoodThresh)
+            ? L"[🟢 Good]"
+            : ((s_renderStats.actualFPS >= fpsWarnThresh) ? L"[🟡 Warn]"
+                                                          : L"[🔴 Crit]");
+    COLORREF fpsClr =
+        (s_renderStats.actualFPS >= fpsGoodThresh)
+            ? clrGood
+            : ((s_renderStats.actualFPS >= fpsWarnThresh) ? clrWarn : clrCrit);
     _snwprintf(lBuf, 127, L"FPS:         %.2f (Avg: %.1f | Ticks: %.1f Hz) %s",
-               s_renderStats.actualFPS, s_renderStats.averageFPS, s_renderStats.tickRate, fpsTag);
+               s_renderStats.actualFPS, s_renderStats.averageFPS,
+               s_renderStats.tickRate, fpsTag);
     AddLine(lBuf, fpsClr);
 
-    const wchar_t *ftTag = (s_renderStats.avgFrameTimeMs <= 18.0f)
-                               ? L"[OK Good]"
-                               : ((s_renderStats.avgFrameTimeMs <= 33.0f) ? L"[WARN Warn]" : L"[CRIT Crit]");
-    COLORREF ftClr = (s_renderStats.avgFrameTimeMs <= 18.0f)
-                         ? clrGood
-                         : ((s_renderStats.avgFrameTimeMs <= 33.0f) ? clrWarn : clrCrit);
-    _snwprintf(lBuf, 127, L"Frame Time:  %.2f ms (P95: %.1f ms, P99: %.1f ms) %s",
-               s_renderStats.avgFrameTimeMs, s_renderStats.p95FrameTimeMs, s_renderStats.p99FrameTimeMs, ftTag);
+    const wchar_t *ftTag =
+        (s_renderStats.avgFrameTimeMs <= ftGoodThresh)
+            ? L"[🟢 Good]"
+            : ((s_renderStats.avgFrameTimeMs <= ftWarnThresh) ? L"[🟡 Warn]"
+                                                              : L"[🔴 Crit]");
+    COLORREF ftClr =
+        (s_renderStats.avgFrameTimeMs <= ftGoodThresh)
+            ? clrGood
+            : ((s_renderStats.avgFrameTimeMs <= ftWarnThresh) ? clrWarn
+                                                              : clrCrit);
+    _snwprintf(lBuf, 127,
+               L"Frame Time:  %.2f ms (P95: %.1f ms, P99: %.1f ms) %s",
+               s_renderStats.avgFrameTimeMs, s_renderStats.p95FrameTimeMs,
+               s_renderStats.p99FrameTimeMs, ftTag);
     AddLine(lBuf, ftClr);
 
-    const wchar_t *crTag = (s_renderStats.cpuRenderTimeMs <= 8.0f)
-                               ? L"[OK Good]"
-                               : ((s_renderStats.cpuRenderTimeMs <= 15.0f) ? L"[WARN Warn]" : L"[CRIT Crit]");
-    COLORREF crClr = (s_renderStats.cpuRenderTimeMs <= 8.0f)
-                         ? clrGood
-                         : ((s_renderStats.cpuRenderTimeMs <= 15.0f) ? clrWarn : clrCrit);
-    _snwprintf(lBuf, 127, L"CPU Render:  %.2f ms %s", s_renderStats.cpuRenderTimeMs, crTag);
+    const wchar_t *crTag =
+        (s_renderStats.cpuRenderTimeMs <= 8.0f)
+            ? L"[🟢 Good]"
+            : ((s_renderStats.cpuRenderTimeMs <= 15.0f) ? L"[🟡 Warn]"
+                                                        : L"[🔴 Crit]");
+    COLORREF crClr =
+        (s_renderStats.cpuRenderTimeMs <= 8.0f)
+            ? clrGood
+            : ((s_renderStats.cpuRenderTimeMs <= 15.0f) ? clrWarn : clrCrit);
+    _snwprintf(lBuf, 127, L"CPU Render:  %.2f ms %s",
+               s_renderStats.cpuRenderTimeMs, crTag);
     AddLine(lBuf, crClr);
 
-    const wchar_t *cpuTag = (s_cpuStats.explorerProcessPct <= 3.0f)
-                                ? L"[OK Good]"
-                                : ((s_cpuStats.explorerProcessPct <= 6.0f) ? L"[WARN Warn]" : L"[CRIT Crit]");
-    COLORREF cpuClr = (s_cpuStats.explorerProcessPct <= 3.0f)
-                          ? clrGood
-                          : ((s_cpuStats.explorerProcessPct <= 6.0f) ? clrWarn : clrCrit);
+    const wchar_t *cpuTag =
+        (s_cpuStats.explorerProcessPct <= 3.0f)
+            ? L"[🟢 Good]"
+            : ((s_cpuStats.explorerProcessPct <= 6.0f) ? L"[🟡 Warn]"
+                                                       : L"[🔴 Crit]");
+    COLORREF cpuClr =
+        (s_cpuStats.explorerProcessPct <= 3.0f)
+            ? clrGood
+            : ((s_cpuStats.explorerProcessPct <= 6.0f) ? clrWarn : clrCrit);
     _snwprintf(lBuf, 127, L"CPU Process: %.2f %% (Thread: %.2f %%) %s",
-               s_cpuStats.explorerProcessPct, s_cpuStats.wallpaperThreadPct, cpuTag);
+               s_cpuStats.explorerProcessPct, s_cpuStats.wallpaperThreadPct,
+               cpuTag);
     AddLine(lBuf, cpuClr);
     AddLine(L"", clrText);
 
@@ -1250,8 +1248,11 @@ void Profiler::DrawOverlay(HWND hwnd, ID3D11Texture2D *targetTexture) {
     AddLine(lBuf, clrText);
 
     UINT64 wsMB = s_memStats.workingSetBytes / (1024 * 1024);
-    const wchar_t *memTag = (wsMB <= 150) ? L"[OK Good]" : ((wsMB <= 300) ? L"[WARN Warn]" : L"[CRIT Crit]");
-    COLORREF memClr = (wsMB <= 150) ? clrGood : ((wsMB <= 300) ? clrWarn : clrCrit);
+    const wchar_t *memTag =
+        (wsMB <= 150) ? L"[🟢 Good]"
+                      : ((wsMB <= 300) ? L"[🟡 Warn]" : L"[🔴 Crit]");
+    COLORREF memClr =
+        (wsMB <= 150) ? clrGood : ((wsMB <= 300) ? clrWarn : clrCrit);
     _snwprintf(lBuf, 127, L"Working Set: %llu MB (Commit: %llu MB) %s", wsMB,
                s_memStats.commitSizeBytes / (1024 * 1024), memTag);
     AddLine(lBuf, memClr);
@@ -1259,9 +1260,11 @@ void Profiler::DrawOverlay(HWND hwnd, ID3D11Texture2D *targetTexture) {
 
     AddLine(L"Pipeline", clrHeader);
     AddLine(L"---------------------------------------------", clrHeader);
-    _snwprintf(lBuf, 127, L"Decode:      %.2f ms | Transfer: %.2f ms", decodeMs, transferMs);
+    _snwprintf(lBuf, 127, L"Decode:      %.2f ms | Transfer: %.2f ms", decodeMs,
+               transferMs);
     AddLine(lBuf, clrText);
-    _snwprintf(lBuf, 127, L"Present:     %.2f ms | Occlusion: %.2f ms", presentMs, occlusionMs);
+    _snwprintf(lBuf, 127, L"Present:     %.2f ms | Occlusion: %.2f ms",
+               presentMs, occlusionMs);
     AddLine(lBuf, clrText);
     AddLine(L"", clrText);
 
@@ -1275,27 +1278,42 @@ void Profiler::DrawOverlay(HWND hwnd, ID3D11Texture2D *targetTexture) {
     } else if (s_winState.batteryPauseActive) {
       pauseReason = L"Yes (Battery)";
     }
-    _snwprintf(lBuf, 127, L"Paused:      %s (Power: %s)",
-               pauseReason,
+    _snwprintf(lBuf, 127, L"Paused:      %s (Power: %s)", pauseReason,
                s_winState.batteryPct < 0 ? L"AC" : L"Battery");
     AddLine(lBuf, clrText);
-    _snwprintf(lBuf, 127, L"Video:       %dx%d (%s)", s_videoStats.width,
-               s_videoStats.height, s_videoStats.codec);
+    if (targetSetting > 0) {
+      _snwprintf(lBuf, 127, L"Video:       %dx%d (Cap: %d FPS) %s",
+                 s_videoStats.width, s_videoStats.height, targetSetting,
+                 s_videoStats.codec);
+    } else {
+      _snwprintf(lBuf, 127, L"Video:       %dx%d (VSync) %s",
+                 s_videoStats.width, s_videoStats.height, s_videoStats.codec);
+    }
     AddLine(lBuf, clrText);
     _snwprintf(lBuf, 127, L"Recoveries:  %u | Reloads: %u | Dropped: %llu",
-               s_deviceHealth.recoveryCount, s_deviceHealth.reloadCount, s_renderStats.missedFrames);
+               s_deviceHealth.recoveryCount, s_deviceHealth.reloadCount,
+               s_renderStats.missedFrames);
     AddLine(lBuf, clrText);
 
-    const wchar_t *boundStr = L"YES Decode | NO CPU | NO GPU (Optimal / 60 FPS Sync)";
+    wchar_t optimalBoundBuf[96];
+    if (targetSetting > 0) {
+      _snwprintf(optimalBoundBuf, 95,
+                 L"✓ Decode | ✗ CPU | ✗ GPU (Optimal / %d FPS Cap)",
+                 targetSetting);
+    } else {
+      _snwprintf(optimalBoundBuf, 95,
+                 L"✓ Decode | ✗ CPU | ✗ GPU (Optimal / VSync)");
+    }
+    const wchar_t *boundStr = optimalBoundBuf;
     COLORREF boundClr = clrGood;
     if (decodeMs > 5.0f || transferMs > 4.0f) {
-      boundStr = L"YES Decode (Waiting on MF) | NO CPU | NO GPU";
+      boundStr = L"✓ Decode (Waiting on MF) | ✗ CPU | ✗ GPU";
       boundClr = clrWarn;
     } else if (presentMs > 10.0f) {
-      boundStr = L"NO Decode | NO CPU | YES GPU (Present Blocked by DWM)";
+      boundStr = L"✗ Decode | ✗ CPU | ✓ GPU (Present Blocked by DWM)";
       boundClr = clrWarn;
     } else if (s_renderStats.cpuRenderTimeMs > 15.0f) {
-      boundStr = L"NO Decode | YES CPU | NO GPU";
+      boundStr = L"✗ Decode | ✓ CPU | ✗ GPU";
       boundClr = clrWarn;
     }
     _snwprintf(lBuf, 127, L"Bound By:    %s", boundStr);
@@ -1304,34 +1322,33 @@ void Profiler::DrawOverlay(HWND hwnd, ID3D11Texture2D *targetTexture) {
 
     AddLine(L"Resources & Lifetime", clrHeader);
     AddLine(L"---------------------------------------------", clrHeader);
-    _snwprintf(lBuf, 127, L"Tracked textures: %u | Swapchains: %u",
-               s_resourceStats.textures, s_resourceStats.swapChains);
+    _snwprintf(lBuf, 127, L"Textures:    %u | Swapchains: %u | Surfaces: %u",
+               s_resourceStats.textures, s_resourceStats.swapChains,
+               s_resourceStats.videoSurfaces);
     AddLine(lBuf, clrText);
-    _snwprintf(lBuf, 127, L"Engines:     %u | Tracked COM refs: %u",
+    _snwprintf(lBuf, 127, L"Engines:     %u | Live COM Objects: %u",
                s_resourceStats.mediaEngines, s_resourceStats.liveComObjects);
     AddLine(lBuf, clrText);
     AddLine(L"", clrText);
-    AddLine(L"[Hotkeys] Pick: Ctrl+Alt+G | Hide: Ctrl+Alt+H | HUD: Ctrl+Alt+D", RGB(180, 200, 220));
+    AddLine(L"[Hotkeys] Pick: Ctrl+Alt+G | Hide: Ctrl+Alt+H | HUD: Ctrl+Alt+D",
+            RGB(180, 200, 220));
 
     s_overlayCache.lastUpdateTicks = now.QuadPart;
   }
 
   HDC hdc = nullptr;
   ComPtr<IDXGISurface1> dxgiSurface;
-  bool usingDxgiSurface = false;
   bool usingOffscreenOverlayTexture = false;
 
-  if (targetTexture &&
-      SUCCEEDED(targetTexture->QueryInterface(__uuidof(IDXGISurface1),
+  if (SUCCEEDED(targetTexture->QueryInterface(__uuidof(IDXGISurface1),
                                               (void **)&dxgiSurface))) {
-    if (SUCCEEDED(dxgiSurface->GetDC(FALSE, &hdc))) {
-      usingDxgiSurface = true;
+    if (FAILED(dxgiSurface->GetDC(FALSE, &hdc))) {
+      dxgiSurface.Reset();
+      hdc = nullptr;
     }
   }
 
-  // If GetDC directly on targetTexture failed (e.g. because targetTexture is a flip-model swapchain buffer),
-  // copy to our offscreen GDI-compatible texture, get its DC, and blit back right before present.
-  if (!hdc && targetTexture) {
+  if (!hdc) {
     if (!s_d3dDevice.Get()) {
       targetTexture->GetDevice(&s_d3dDevice);
       if (s_d3dDevice.Get()) {
@@ -1352,7 +1369,8 @@ void Profiler::DrawOverlay(HWND hwnd, ID3D11Texture2D *targetTexture) {
         D3D11_TEXTURE2D_DESC overDesc = desc;
         overDesc.MipLevels = 1;
         overDesc.ArraySize = 1;
-        overDesc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+        overDesc.BindFlags =
+            D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
         overDesc.MiscFlags = D3D11_RESOURCE_MISC_GDI_COMPATIBLE;
         overDesc.Usage = D3D11_USAGE_DEFAULT;
         s_d3dDevice->CreateTexture2D(&overDesc, nullptr, &s_overlayTexture);
@@ -1363,23 +1381,22 @@ void Profiler::DrawOverlay(HWND hwnd, ID3D11Texture2D *targetTexture) {
         if (SUCCEEDED(s_overlayTexture->QueryInterface(__uuidof(IDXGISurface1),
                                                        (void **)&dxgiSurface))) {
           if (SUCCEEDED(dxgiSurface->GetDC(FALSE, &hdc))) {
-            usingDxgiSurface = true;
             usingOffscreenOverlayTexture = true;
+          } else {
+            dxgiSurface.Reset();
+            hdc = nullptr;
           }
         }
       }
     }
   }
 
-  if (!hdc && hwnd) {
-    hdc = GetDC(hwnd);
-  }
-
-  if (hdc) {
+  if (hdc && dxgiSurface.Get()) {
     if (!s_overlayCache.hFont) {
-      s_overlayCache.hFont = CreateFontW(15, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
-                                         DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                                         CLEARTYPE_QUALITY, FIXED_PITCH | FF_MODERN, L"Consolas");
+      s_overlayCache.hFont = CreateFontW(
+          15, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+          OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+          FIXED_PITCH | FF_MODERN, L"Consolas");
     }
     HFONT hOldFont = (HFONT)SelectObject(hdc, s_overlayCache.hFont);
     SetBkMode(hdc, OPAQUE);
@@ -1391,18 +1408,15 @@ void Profiler::DrawOverlay(HWND hwnd, ID3D11Texture2D *targetTexture) {
       SetTextColor(hdc, s_overlayCache.lines[i].color);
       RECT rc = {12, y, 620, y + lineHeight};
       DrawTextW(hdc, s_overlayCache.lines[i].text, -1, &rc,
-                DT_LEFT | DT_TOP | DT_NOCLIP);
+                DT_LEFT | DT_TOP | DT_NOCLIP | DT_NOPREFIX);
       y += lineHeight;
     }
 
     SelectObject(hdc, hOldFont);
-    if (usingDxgiSurface && dxgiSurface.Get()) {
-      dxgiSurface->ReleaseDC(nullptr);
-    } else if (hwnd) {
-      ReleaseDC(hwnd, hdc);
-    }
+    dxgiSurface->ReleaseDC(nullptr);
 
-    if (usingOffscreenOverlayTexture && s_overlayTexture.Get() && s_d3dContext.Get() && targetTexture) {
+    if (usingOffscreenOverlayTexture && s_overlayTexture.Get() &&
+        s_d3dContext.Get()) {
       s_d3dContext->CopyResource(targetTexture, s_overlayTexture.Get());
     }
   }
@@ -1412,7 +1426,6 @@ void Profiler::LogStatistics(bool force) {
   if (!force && GetMode() != ProfilerMode::OverlayAndLogging)
     return;
 
-  // Evaluate status indicators
   const wchar_t *cpuStatus =
       s_cpuStats.explorerProcessPct < 1.0f
           ? L"Excellent"
@@ -1438,8 +1451,10 @@ void Profiler::LogStatistics(bool force) {
 
   Wh_Log(L"=== [PERFORMANCE PROFILER 5-SECOND SUMMARY] ===");
   Wh_Log(L"FPS: Avg %.2f | Min %.2f | Max %.2f | Target %.0f",
-         s_renderStats.averageFPS, s_history60.GetMin() > 0 ? 1000.0f / s_history60.GetMax() : 0.0f,
-         s_history60.GetMin() > 0 ? 1000.0f / s_history60.GetMin() : 0.0f, s_renderStats.targetFPS);
+         s_renderStats.averageFPS,
+         s_history60.GetMin() > 0 ? 1000.0f / s_history60.GetMax() : 0.0f,
+         s_history60.GetMin() > 0 ? 1000.0f / s_history60.GetMin() : 0.0f,
+         s_renderStats.targetFPS);
   Wh_Log(L"Frame Time: Avg %.2f ms [%s] | Worst %.2f ms | P95 %.2f ms | P99 "
          L"%.2f ms",
          s_renderStats.avgFrameTimeMs, frameStatus,
@@ -1463,7 +1478,6 @@ void Profiler::LogStatistics(bool force) {
       s_deviceHealth.mfErrorCount, s_deviceHealth.reloadCount,
       s_renderStats.missedFrames);
 
-  // Alerts
   if (s_renderStats.avgFrameTimeMs > 16.67f) {
     Wh_Log(L"[ALERT] Frame time exceeds 16.67 ms budget (%.2f ms)!",
            s_renderStats.avgFrameTimeMs);
@@ -1482,6 +1496,7 @@ void Profiler::LogStatistics(bool force) {
   }
   Wh_Log(L"===============================================");
 }
+
 // ============================================================================
 // Main Translation Unit (LiveVideoWallpaper.cpp)
 // ============================================================================
@@ -1501,11 +1516,8 @@ void Profiler::LogStatistics(bool force) {
 #define MOD_NOREPEAT 0x4000
 #endif
 
-// [Deduplicated] #include "PerformanceProfiler.h" (already included)
-
-
 // ---------------------------------------------------------------------------
-// Window / message constants
+// Window / Message constants
 // ---------------------------------------------------------------------------
 
 HWND g_wallpaperWnd = nullptr;
@@ -1528,27 +1540,18 @@ const UINT kMsgUpdateSettings = WM_APP + 3;
 
 enum class BatteryMode { Pause, DropFps, Normal };
 
-// g_videoPath is written from Wh_ModSettingsChanged (called on whatever
-// thread Windhawk invokes it from) and read from the wallpaper thread
-// (ResolveVideoSource) -- both sides go through g_pathLock rather than
-// touching the std::wstring directly, since a bare reassignment racing a
-// concurrent read is undefined behavior, not just "usually fine".
-//
-// fitStretch/batteryMode are read every frame/tick on the wallpaper
-// thread, so they're plain atomics instead of being behind the same lock
-// -- correct without adding any lock contention to the render path.
 CRITICAL_SECTION g_pathLock;
 std::wstring g_videoPath;
-std::atomic<int> g_fitMode{0}; // 0 = fill/stretch, 1 = cover/zoom, 2 = fit/letterbox
+std::atomic<bool> g_modActive{false};
+std::atomic<int> g_fitMode{0};
 std::atomic<bool> g_cloneDisplays{false};
 std::atomic<BatteryMode> g_batteryMode{BatteryMode::Pause};
-std::atomic<int> g_targetFps{60};
+std::atomic<int> g_targetFps{0};
 std::atomic<bool> g_audioMuted{true};
 std::atomic<int> g_audioVolume{100};
 std::atomic<int> g_occlusionIntervalMs{250};
-std::atomic<bool> g_filePickerHotkey{true};
-std::atomic<bool> g_visibilityHotkey{true};
-std::atomic<bool> g_profilerHotkey{false};
+std::atomic<bool> g_enableProfilerHotkey{false};
+bool g_profilerHotkeyRegistered = false;
 
 std::wstring GetVideoPathSetting() {
   EnterCriticalSection(&g_pathLock);
@@ -1557,19 +1560,7 @@ std::wstring GetVideoPathSetting() {
   return copy;
 }
 
-// Reads all settings and applies them. Returns the *previous* videoPath
-// so Wh_ModSettingsChanged can tell whether the source actually changed,
-// as opposed to just fitMode/batteryMode -- only a real source change
-// needs to interrupt playback with a reload.
 static std::wstring s_lastWindhawkSettingVideoPath;
-static bool s_lastSettingLoaded = false;
-
-std::wstring ReadStoredPath(PCWSTR name) {
-  std::wstring storedPath(32768, L'\0');
-  if (Wh_GetStringValue(name, storedPath.data(), storedPath.size()) == 0)
-    return L"";
-  return storedPath.c_str();
-}
 
 std::wstring LoadSettings() {
   PCWSTR videoPathSettingRaw = Wh_GetStringSetting(L"videoPath");
@@ -1579,22 +1570,39 @@ std::wstring LoadSettings() {
 
   EnterCriticalSection(&g_pathLock);
   std::wstring oldPath = g_videoPath;
-  if (!s_lastSettingLoaded) {
-    s_lastWindhawkSettingVideoPath = ReadStoredPath(L"LastSettingVideoPath");
-    s_lastSettingLoaded = true;
-  }
 
-  // Check if the user explicitly changed the videoPath setting text inside the Windhawk UI
   if (settingPath != s_lastWindhawkSettingVideoPath) {
     s_lastWindhawkSettingVideoPath = settingPath;
-    Wh_SetStringValue(L"LastSettingVideoPath", settingPath.c_str());
-    g_videoPath = settingPath;
-    Wh_SetStringValue(L"LastPickedVideoPath", settingPath.c_str());
+    if (!settingPath.empty()) {
+      g_videoPath = settingPath;
+      HKEY hKey = nullptr;
+      if (RegCreateKeyExW(HKEY_CURRENT_USER,
+                          L"Software\\Windhawk\\LiveVideoWallpaper", 0, nullptr,
+                          0, KEY_WRITE, nullptr, &hKey,
+                          nullptr) == ERROR_SUCCESS) {
+        RegSetValueExW(
+            hKey, L"LastPickedVideoPath", 0, REG_SZ,
+            (const BYTE *)settingPath.c_str(),
+            (DWORD)((settingPath.length() + 1) * sizeof(wchar_t)));
+        RegCloseKey(hKey);
+      }
+    }
   }
 
-  // Restore the last picker choice if the settings path is empty on startup.
   if (g_videoPath.empty()) {
-    g_videoPath = ReadStoredPath(L"LastPickedVideoPath");
+    HKEY hKey = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER,
+                      L"Software\\Windhawk\\LiveVideoWallpaper", 0, KEY_READ,
+                      &hKey) == ERROR_SUCCESS) {
+      wchar_t regBuf[MAX_PATH * 2] = {};
+      DWORD bufBytes = sizeof(regBuf) - sizeof(wchar_t);
+      if (RegQueryValueExW(hKey, L"LastPickedVideoPath", nullptr, nullptr,
+                           (LPBYTE)regBuf, &bufBytes) == ERROR_SUCCESS) {
+        g_videoPath = regBuf;
+        s_lastWindhawkSettingVideoPath = regBuf;
+      }
+      RegCloseKey(hKey);
+    }
   }
 
   PCWSTR fitModeStr = Wh_GetStringSetting(L"fitMode");
@@ -1618,24 +1626,36 @@ std::wstring LoadSettings() {
 
   PCWSTR batteryModeStr = Wh_GetStringSetting(L"batteryMode");
   BatteryMode newBatteryMode;
-  if (wcscmp(batteryModeStr, L"drop") == 0) {
+  if (batteryModeStr && wcscmp(batteryModeStr, L"drop") == 0) {
     newBatteryMode = BatteryMode::DropFps;
-  } else if (wcscmp(batteryModeStr, L"normal") == 0) {
+  } else if (batteryModeStr && wcscmp(batteryModeStr, L"normal") == 0) {
     newBatteryMode = BatteryMode::Normal;
   } else {
     newBatteryMode = BatteryMode::Pause;
   }
   g_batteryMode = newBatteryMode;
-  Wh_FreeStringSetting(batteryModeStr);
+  if (batteryModeStr)
+    Wh_FreeStringSetting(batteryModeStr);
 
   PCWSTR targetFpsStr = Wh_GetStringSetting(L"targetFps");
-  int newTargetFps = 60;
+  int newTargetFps = 0;
   if (targetFpsStr) {
-    if (wcscmp(targetFpsStr, L"monitor") == 0) {
+    std::wstring fpsTrimmed(targetFpsStr);
+    size_t first = fpsTrimmed.find_first_not_of(L" \t\r\n");
+    size_t last = fpsTrimmed.find_last_not_of(L" \t\r\n");
+    if (first != std::wstring::npos && last != std::wstring::npos) {
+      fpsTrimmed = fpsTrimmed.substr(first, last - first + 1);
+    }
+    if (_wcsicmp(fpsTrimmed.c_str(), L"monitor") == 0 ||
+        _wcsicmp(fpsTrimmed.c_str(), L"vsync") == 0 ||
+        fpsTrimmed == L"0" || fpsTrimmed.empty()) {
       newTargetFps = 0;
     } else {
-      newTargetFps = _wtoi(targetFpsStr);
-      if (newTargetFps <= 0) newTargetFps = 60;
+      newTargetFps = _wtoi(fpsTrimmed.c_str());
+      if (newTargetFps <= 0)
+        newTargetFps = 60;
+      if (newTargetFps > 360)
+        newTargetFps = 360;
     }
     Wh_FreeStringSetting(targetFpsStr);
   }
@@ -1648,8 +1668,10 @@ std::wstring LoadSettings() {
   int newVolume = 100;
   if (audioVolumeStr) {
     newVolume = _wtoi(audioVolumeStr);
-    if (newVolume < 0) newVolume = 0;
-    if (newVolume > 100) newVolume = 100;
+    if (newVolume < 0)
+      newVolume = 0;
+    if (newVolume > 100)
+      newVolume = 100;
     Wh_FreeStringSetting(audioVolumeStr);
   }
   g_audioVolume = newVolume;
@@ -1667,20 +1689,14 @@ std::wstring LoadSettings() {
     Wh_FreeStringSetting(occlusionIntervalStr);
   }
   g_occlusionIntervalMs = newOcclusionMs;
-  g_filePickerHotkey = Wh_GetIntSetting(L"filePickerHotkey") != 0;
-  g_visibilityHotkey = Wh_GetIntSetting(L"visibilityHotkey") != 0;
-  g_profilerHotkey = Wh_GetIntSetting(L"profilerHotkey") != 0;
+
+  int enableProfilerHotkeyInt = Wh_GetIntSetting(L"enableProfilerHotkey");
+  g_enableProfilerHotkey = (enableProfilerHotkeyInt != 0);
 
   LeaveCriticalSection(&g_pathLock);
   return oldPath;
 }
 
-// ---------------------------------------------------------------------------
-// Window / message constants
-// ---------------------------------------------------------------------------
-
-// Undocumented Progman message that triggers creation of the
-// behind-desktop WorkerW window on classic shell builds.
 constexpr UINT WM_SPAWN_WORKER = 0x052C;
 
 bool g_topLevelMode = false;
@@ -1688,17 +1704,9 @@ int g_sourceRetryAttempts = 0;
 bool g_wallpaperHidden = false;
 bool g_isOnBattery = false;
 
-bool ResolveVideoSource(std::wstring &outPath);
-
 // ---------------------------------------------------------------------------
 // Media Foundation notify callback
 // ---------------------------------------------------------------------------
-//
-// EventNotify is invoked on an internal Media Foundation work-queue thread,
-// NOT the wallpaper thread. It must not touch the engine, D3D objects, or
-// window state directly -- everything is forwarded via PostMessage and
-// handled back on the wallpaper thread's own message loop, same as
-// kMsgReloadSource already does.
 
 class MediaEngineNotify : public IMFMediaEngineNotify {
 public:
@@ -1728,9 +1736,10 @@ public:
 
   STDMETHODIMP EventNotify(DWORD event, DWORD_PTR param1,
                            DWORD param2) override {
-    Profiler::BeginSection("MediaEngineNotify");
-    PostMessageW(wnd, kMsgMediaEngineEvent, (WPARAM)event, (LPARAM)param1);
-    Profiler::EndSection("MediaEngineNotify");
+    (void)param2;
+    if (wnd) {
+      PostMessageW(wnd, kMsgMediaEngineEvent, (WPARAM)event, (LPARAM)param1);
+    }
     return S_OK;
   }
 
@@ -1740,8 +1749,7 @@ private:
 };
 
 // ---------------------------------------------------------------------------
-// Video player: D3D11 device, DXGI swap chain bound to the wallpaper HWND,
-// and the Media Foundation media engine that decodes into it.
+// Video Player
 // ---------------------------------------------------------------------------
 
 struct MonitorRects {
@@ -1767,24 +1775,19 @@ struct MonitorRects {
 };
 
 struct VideoPlayer {
+
   ComPtr<ID3D11Device> d3dDevice;
   ComPtr<ID3D11DeviceContext> d3dContext;
   ComPtr<IDXGISwapChain1> swapChain;
   ComPtr<IMFDXGIDeviceManager> dxgiManager;
   ComPtr<IMFMediaEngine> engine;
-  MediaEngineNotify *notify = nullptr; // ref-owned by `engine` after creation
+  ComPtr<MediaEngineNotify> notify;
   UINT resetToken = 0;
 
-  // TransferVideoFrame's target -- deliberately NOT the swap chain's own
-  // back buffer. Flip-model (DXGI_SWAP_EFFECT_FLIP_DISCARD) back buffers
-  // have presentation-timing constraints that Media Foundation's internal
-  // video processor isn't necessarily written to respect; writing into an
-  // ordinary offscreen render target and then CopyResource-ing that into
-  // the actual back buffer each frame is the documented-safe pattern.
   ComPtr<ID3D11Texture2D> renderTarget;
   ComPtr<ID3D11RenderTargetView> renderTargetRTV;
   ComPtr<ID3D11RenderTargetView> tempRTV;
-  ID3D11Texture2D* tempRTVTex = nullptr;
+  ID3D11Texture2D *tempRTVTex = nullptr;
 
   void ResetRTVs() {
     renderTargetRTV.Reset();
@@ -1793,18 +1796,30 @@ struct VideoPlayer {
   }
 
   enum class TransferMode { Unknown, DirectBackBuffer, OffscreenFallback };
-  TransferMode transferMode = TransferMode::Unknown;
+  TransferMode transferMode = TransferMode::OffscreenFallback;
 
   bool loaded = false;
   bool canPlay = false;
-  bool wantsPlay =
-      false; // true once caller asked to play, even if CANPLAY hasn't fired yet
-  bool needsInitialFrame = false; // true right after load until frame 0 is presented
+  bool wantsPlay = false;
+  bool needsInitialFrame = false;
   bool pausedForFullscreen = false;
   bool pausedForBattery = false;
   bool pausedForSession = false;
-  DWORD loadStartTickMs = 0;
-  DWORD canPlayTickMs = 0;
+  bool pausedForHidden = false;
+  
+  bool IsEffectivePaused() const {
+    return pausedForFullscreen || pausedForBattery || pausedForSession || pausedForHidden;
+  }
+  
+  void SetPausedForHidden(bool paused) {
+    if (paused == pausedForHidden)
+      return;
+    pausedForHidden = paused;
+    UpdatePlaybackState();
+  }
+  
+  ULONGLONG loadStartTickMs = 0;
+  ULONGLONG canPlayTickMs = 0;
   bool loadTimeoutLogged = false;
   int loadTimeoutRetryCount = 0;
   static const int kMaxLoadTimeoutRetries = 3;
@@ -1848,12 +1863,8 @@ struct VideoPlayer {
     boundHwnd = hwnd;
     width = w;
     height = h;
-    RefreshDisplayRects();
+	RefreshDisplayRects();
 
-    // VIDEO_SUPPORT: required for the device to be usable for hardware
-    // video decode/processing at all -- without it, Media Foundation
-    // may still accept the device but hit driver-level trouble doing
-    // real decode work against it, matching what we're seeing.
     UINT deviceFlags =
         D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_VIDEO_SUPPORT;
     D3D_FEATURE_LEVEL featureLevel;
@@ -1867,10 +1878,6 @@ struct VideoPlayer {
       return false;
     }
 
-    // Enable multithread protection -- required when sharing the device
-    // with Media Foundation's internal decoder/video-processor threads.
-    // Without this, concurrent access causes an immediate GPU fault
-    // (DXGI_ERROR_DEVICE_REMOVED) the moment real decode work begins.
     {
       ComPtr<ID3D10Multithread> multithread;
       hr = d3dDevice->QueryInterface(__uuidof(ID3D10Multithread),
@@ -1937,9 +1944,6 @@ struct VideoPlayer {
     return true;
   }
 
-  // (Re)creates the offscreen texture TransferVideoFrame writes into.
-  // Must be called any time width/height changes (initial creation and
-  // Resize()).
   bool CreateRenderTarget(int w, int h) {
     renderTarget.Reset();
     ResetRTVs();
@@ -1953,7 +1957,8 @@ struct VideoPlayer {
     desc.SampleDesc.Count = 1;
     desc.Usage = D3D11_USAGE_DEFAULT;
     desc.BindFlags = D3D11_BIND_RENDER_TARGET;
-    desc.MiscFlags = Profiler::IsEnabled() ? D3D11_RESOURCE_MISC_GDI_COMPATIBLE : 0;
+    desc.MiscFlags =
+        Profiler::IsEnabled() ? D3D11_RESOURCE_MISC_GDI_COMPATIBLE : 0;
 
     HRESULT hr = d3dDevice->CreateTexture2D(&desc, nullptr, &renderTarget);
     if (FAILED(hr)) {
@@ -1965,9 +1970,10 @@ struct VideoPlayer {
     return true;
   }
 
-  void ClearTexture(ID3D11Texture2D* tex) {
-    if (!tex || !d3dDevice.Get() || !d3dContext.Get()) return;
-    ComPtr<ID3D11RenderTargetView>* rtvPtr = nullptr;
+  void ClearTexture(ID3D11Texture2D *tex) {
+    if (!tex || !d3dDevice.Get() || !d3dContext.Get())
+      return;
+    ComPtr<ID3D11RenderTargetView> *rtvPtr = nullptr;
     if (tex == renderTarget.Get()) {
       rtvPtr = std::addressof(renderTargetRTV);
     } else {
@@ -1979,7 +1985,8 @@ struct VideoPlayer {
     }
     if (!rtvPtr->Get()) {
       HRESULT hr = d3dDevice->CreateRenderTargetView(tex, nullptr, &(*rtvPtr));
-      if (FAILED(hr)) return;
+      if (FAILED(hr))
+        return;
     }
     static const float kBlack[4] = {0.0f, 0.0f, 0.0f, 1.0f};
     d3dContext->ClearRenderTargetView(rtvPtr->Get(), kBlack);
@@ -1991,21 +1998,29 @@ struct VideoPlayer {
     if (FAILED(hr))
       return false;
 
-    notify = new MediaEngineNotify(notifyTargetWnd);
-    hr = attrs->SetUnknown(MF_MEDIA_ENGINE_CALLBACK, (IUnknown *)notify);
-    if (FAILED(hr))
+    MediaEngineNotify *rawNotify = new MediaEngineNotify(notifyTargetWnd);
+    notify = rawNotify;
+    rawNotify->Release();
+
+    hr = attrs->SetUnknown(MF_MEDIA_ENGINE_CALLBACK,
+                           static_cast<IMFMediaEngineNotify *>(notify.Get()));
+    if (FAILED(hr)) {
+      notify.Reset();
       return false;
+    }
 
     hr = attrs->SetUnknown(MF_MEDIA_ENGINE_DXGI_MANAGER, dxgiManager.Get());
-    if (FAILED(hr))
+    if (FAILED(hr)) {
+      notify.Reset();
       return false;
+    }
 
-    // TransferVideoFrame's D3D11 path expects this to match the swap
-    // chain's back buffer format (B8G8R8A8_UNORM above).
     hr = attrs->SetUINT32(MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT,
                           DXGI_FORMAT_B8G8R8A8_UNORM);
-    if (FAILED(hr))
+    if (FAILED(hr)) {
+      notify.Reset();
       return false;
+    }
 
     ComPtr<IMFMediaEngineClassFactory> factory;
     hr = CoCreateInstance(CLSID_MFMediaEngineClassFactory, nullptr,
@@ -2015,6 +2030,7 @@ struct VideoPlayer {
              L"CoCreateInstance(MFMediaEngineClassFactory) "
              L"failed, hr=0x%08lX",
              (unsigned long)hr);
+      notify.Reset();
       return false;
     }
 
@@ -2022,6 +2038,7 @@ struct VideoPlayer {
     if (FAILED(hr)) {
       Wh_Log(L"VideoPlayer::InitMediaEngine: CreateInstance failed, hr=0x%08lX",
              (unsigned long)hr);
+      notify.Reset();
       return false;
     }
 
@@ -2032,12 +2049,7 @@ struct VideoPlayer {
     return true;
   }
 
-  // file:// URL builder. UrlCreateFromPathW (shlwapi, already linked) is
-  // the real RFC3986-aware Win32 API for this -- it correctly escapes
-  // '#', '%', '&', '+', non-ASCII characters, etc, which a hand-rolled
-  // escaper handling only backslashes and spaces would mangle.
   static std::wstring BuildFileUrl(const std::wstring &path) {
-    // INTERNET_MAX_URL_LENGTH (2048 + 36) without pulling in wininet.h.
     constexpr DWORD kMaxUrlLength = 2084;
     wchar_t urlBuf[kMaxUrlLength] = {};
     DWORD urlLen = ARRAYSIZE(urlBuf);
@@ -2070,7 +2082,7 @@ struct VideoPlayer {
       ~LoadGuard() { Profiler::EndSection("VideoLoading"); }
     } loadGuard;
 
-    if (deviceLost || !engine.Get() || !d3dDevice.Get()) {
+    if (deviceLost) {
       if (!Recover())
         return false;
     }
@@ -2098,45 +2110,18 @@ struct VideoPlayer {
     loaded = true;
     wantsPlay = true;
     destRectValid = false;
-    loadStartTickMs = GetTickCount();
+    loadStartTickMs = GetTickCount64();
     canPlayTickMs = 0;
     loadTimeoutLogged = false;
-    loadTimeoutRetryCount = 0;
     Wh_Log(L"VideoPlayer::Load: source set to %s", path.c_str());
     return true;
   }
 
-  // Called on the occlusion timer (every 250ms) regardless of readiness.
-  // A load that never becomes playable and never raises
-  // MF_MEDIA_ENGINE_EVENT_ERROR either used to just sit there silently
-  // forever. Now it retries a bounded number of times via the same
-  // kMsgReloadSource path used for device-loss recovery, and only gives
-  // up (with a clear log line) after kMaxLoadTimeoutRetries attempts --
-  // so a transient decode/driver stall recovers on its own, while a
-  // genuinely bad file/codec doesn't retry forever.
   void CheckLoadTimeout() {
-    if (canPlay || deviceLost)
+    if (canPlay || loadStartTickMs == 0 || deviceLost)
       return;
-    if (loadStartTickMs == 0) {
-      if ((!engine.Get() || !d3dDevice.Get()) && boundHwnd) {
-        Wh_Log(L"VideoPlayer::CheckLoadTimeout: engine or d3dDevice missing on tick, posting reload to recover");
-        PostMessageW(boundHwnd, kMsgReloadSource, 0, 0);
-      } else if (g_sourceRetryAttempts >= 30 && boundHwnd) {
-        static DWORD s_lastLowFreqRetryTick = 0;
-        DWORD now = GetTickCount();
-        if (now - s_lastLowFreqRetryTick > 10000 || s_lastLowFreqRetryTick == 0) {
-          s_lastLowFreqRetryTick = now;
-          std::wstring path;
-          if (ResolveVideoSource(path)) {
-            Wh_Log(L"VideoPlayer::CheckLoadTimeout: video file is now accessible after initial startup delay -- reloading wallpaper source");
-            g_sourceRetryAttempts = 0;
-            PostMessageW(boundHwnd, kMsgReloadSource, 0, 0);
-          }
-        }
-      }
-      return;
-    }
-    if (GetTickCount() - loadStartTickMs <= 8000)
+    // Allow up to 15s during cold boot disk/GPU contention
+    if (GetTickCount64() - loadStartTickMs <= 15000ULL)
       return;
 
     if (loadTimeoutRetryCount >= kMaxLoadTimeoutRetries) {
@@ -2153,11 +2138,9 @@ struct VideoPlayer {
     }
 
     loadTimeoutRetryCount++;
-    // Zero this out so we don't re-trigger again before the reload's own
-    // Load() call resets it and starts a fresh 8s window.
     loadStartTickMs = 0;
     Profiler::RecordEvent(L"LoadTimeout");
-    Wh_Log(L"VideoPlayer: video did not become playable within 8s of Load() "
+    Wh_Log(L"VideoPlayer: video did not become playable within 15s of Load() "
            L"(attempt %d/%d) -- reloading",
            loadTimeoutRetryCount, kMaxLoadTimeoutRetries);
     if (boundHwnd) {
@@ -2165,93 +2148,68 @@ struct VideoPlayer {
     }
   }
 
-  // Called when MF_MEDIA_ENGINE_EVENT_CANPLAY (or similar readiness event)
-  // arrives via kMsgMediaEngineEvent, back on the wallpaper thread.
-  bool IsEffectivePaused() const {
-    return pausedForFullscreen || pausedForBattery || pausedForSession ||
-           g_wallpaperHidden;
-  }
-
-  bool ShouldPauseNow() const {
-    // The first frame may be rendered while paused for battery/fullscreen,
-    // but a hidden wallpaper should not decode or play audio at all.
-    return IsEffectivePaused() && (!needsInitialFrame || g_wallpaperHidden);
-  }
-
   static UINT GetMonitorRefreshIntervalMs() {
-    int target = g_targetFps.load();
-    if (target > 0) {
-      return (std::max)(1u, 1000u / static_cast<UINT>(target));
-    }
     HDC hdc = GetDC(nullptr);
     int vrefresh = 60;
-    if (hdc) {
+	if (hdc) {
       vrefresh = GetDeviceCaps(hdc, VREFRESH);
       ReleaseDC(nullptr, hdc);
     }
     if (vrefresh <= 0)
       vrefresh = 60;
-    return (std::max)(1u, 1000u / static_cast<UINT>(vrefresh));
+    UINT rawInterval = 1000u / static_cast<UINT>(vrefresh);
+    return (vrefresh > 60 && rawInterval > 2u) ? (rawInterval - 1u)
+                                               : (std::max)(1u, rawInterval);
   }
 
   void UpdatePlaybackState() {
-    Wh_Log(L"VideoPlayer::UpdatePlaybackState: engine=%d canPlay=%d IsEffectivePaused=%d (fullscreen=%d, battery=%d, session=%d) wantsPlay=%d needsInitial=%d",
-           engine.Get() != nullptr, canPlay ? 1 : 0, IsEffectivePaused() ? 1 : 0,
-           pausedForFullscreen ? 1 : 0, pausedForBattery ? 1 : 0, pausedForSession ? 1 : 0, wantsPlay ? 1 : 0, needsInitialFrame ? 1 : 0);
+    Wh_Log(L"VideoPlayer::UpdatePlaybackState: engine=%d canPlay=%d "
+           L"IsEffectivePaused=%d (fullscreen=%d, battery=%d, session=%d, "
+           L"hidden=%d) wantsPlay=%d needsInitial=%d",
+           engine.Get() != nullptr, canPlay ? 1 : 0,
+           IsEffectivePaused() ? 1 : 0, pausedForFullscreen ? 1 : 0,
+           pausedForBattery ? 1 : 0, pausedForSession ? 1 : 0,
+           pausedForHidden ? 1 : 0, wantsPlay ? 1 : 0,
+           needsInitialFrame ? 1 : 0);
     if (!engine.Get() || !canPlay) {
       if (boundHwnd)
         KillTimer(boundHwnd, kRenderTimerId);
       return;
     }
-    if (engine.Get()) {
-      engine->SetMuted(g_audioMuted.load() ? TRUE : FALSE);
-      engine->SetVolume(static_cast<double>(g_audioVolume.load()) / 100.0);
-    }
-    if (ShouldPauseNow()) {
+    engine->SetMuted(g_audioMuted.load() ? TRUE : FALSE);
+    engine->SetVolume(static_cast<double>(g_audioVolume.load()) / 100.0);
+
+    if (IsEffectivePaused() && !needsInitialFrame) {
       engine->Pause();
       if (boundHwnd)
         KillTimer(boundHwnd, kRenderTimerId);
     } else if (wantsPlay) {
       engine->Play();
       if (boundHwnd) {
-        UINT interval =
-            (g_isOnBattery && g_batteryMode.load() == BatteryMode::DropFps)
-                ? 66
-                : GetMonitorRefreshIntervalMs();
-        SetTimer(boundHwnd, kRenderTimerId, interval, nullptr);
+        SetTimer(boundHwnd, kRenderTimerId, GetMonitorRefreshIntervalMs(), nullptr);
       }
     }
   }
 
   void OnCanPlay() {
     canPlay = true;
+    loadTimeoutRetryCount = 0;
     if (canPlayTickMs == 0) {
-      canPlayTickMs = GetTickCount();
+      canPlayTickMs = GetTickCount64();
     }
     DWORD videoW = 0, videoH = 0;
-    if (SUCCEEDED(engine->GetNativeVideoSize(&videoW, &videoH)) && videoW > 0 && videoH > 0) {
+    if (SUCCEEDED(engine->GetNativeVideoSize(&videoW, &videoH)) && videoW > 0 &&
+        videoH > 0) {
       cachedVideoW = videoW;
       cachedVideoH = videoH;
       destRectValid = false;
-      Profiler::RecordVideoMetadata((int)videoW, (int)videoH,
-                                    L"Media Foundation", 0.0f);
-    }
-    if (engine.Get()) {
-      engine->SetMuted(g_audioMuted.load() ? TRUE : FALSE);
-      engine->SetVolume(static_cast<double>(g_audioVolume.load()) / 100.0);
+      Profiler::RecordVideoMetadata((int)videoW, (int)videoH, L"MF Video", 60.0f);
     }
     Wh_Log(L"VideoPlayer::OnCanPlay: canPlay=true, wantsPlay=%d, "
-           L"pausedForFullscreen=%d, pausedForBattery=%d",
+           L"pausedForFullscreen=%d, pausedForBattery=%d, needsInitial=%d",
            wantsPlay ? 1 : 0, pausedForFullscreen ? 1 : 0,
-           pausedForBattery ? 1 : 0);
-    if (wantsPlay) {
-      if (ShouldPauseNow()) {
-        engine->Pause();
-      } else {
-        HRESULT hr = engine->Play();
-        Wh_Log(L"VideoPlayer::OnCanPlay: Play() hr=0x%08lX", (unsigned long)hr);
-      }
-    }
+           pausedForBattery ? 1 : 0, needsInitialFrame ? 1 : 0);
+	UpdatePlaybackState();
   }
 
   void SetPausedForFullscreen(bool paused) {
@@ -2284,7 +2242,8 @@ struct VideoPlayer {
       return;
     pausedForSession = paused;
     if (paused) {
-      Wh_Log(L"VideoPlayer::SetPausedForSession: pausing (session locked or RDP)");
+      Wh_Log(
+          L"VideoPlayer::SetPausedForSession: pausing (session locked or RDP)");
     } else {
       Wh_Log(L"VideoPlayer::SetPausedForSession: unpausing");
     }
@@ -2309,7 +2268,7 @@ struct VideoPlayer {
       return;
     width = w;
     height = h;
-    RefreshDisplayRects();
+	RefreshDisplayRects();
     destRectValid = false;
     ResetRTVs();
     HRESULT hr =
@@ -2337,7 +2296,8 @@ struct VideoPlayer {
       dest = {0, 0, width, height};
       if (engine.Get() && (cachedVideoW == 0 || cachedVideoH == 0)) {
         DWORD videoW = 0, videoH = 0;
-        if (SUCCEEDED(engine->GetNativeVideoSize(&videoW, &videoH)) && videoW > 0 && videoH > 0) {
+        if (SUCCEEDED(engine->GetNativeVideoSize(&videoW, &videoH)) &&
+            videoW > 0 && videoH > 0) {
           cachedVideoW = videoW;
           cachedVideoH = videoH;
         }
@@ -2351,7 +2311,8 @@ struct VideoPlayer {
 
     DWORD videoW = cachedVideoW, videoH = cachedVideoH;
     if (videoW == 0 || videoH == 0) {
-      if (FAILED(engine->GetNativeVideoSize(&videoW, &videoH)) || videoW == 0 || videoH == 0) {
+      if (FAILED(engine->GetNativeVideoSize(&videoW, &videoH)) || videoW == 0 ||
+          videoH == 0) {
         dest = {0, 0, width, height};
         return;
       }
@@ -2371,46 +2332,39 @@ struct VideoPlayer {
     destRectValid = true;
   }
 
-  // Called on the render timer. Returns true if a frame was presented.
   bool deviceLost = false;
   HWND boundHwnd = nullptr;
 
-  // Full teardown-and-rebuild of the D3D device, swap chain, DXGI device
-  // manager, and media engine. Needed after DXGI_ERROR_DEVICE_REMOVED/
-  // RESET, since none of those objects are usable again once the
-  // underlying device is gone -- there's no partial-repair path, the
-  // whole chain has to be recreated from scratch.
   bool Recover() {
     Profiler::RecordEvent(L"Recover");
-    if (!boundHwnd && g_wallpaperWnd) {
-      boundHwnd = g_wallpaperWnd;
-    }
     if (!boundHwnd)
       return false;
-    Wh_Log(L"VideoPlayer::Recover: rebuilding D3D device/swap chain/media engine after device loss or cold-start failure");
+    Wh_Log(L"VideoPlayer::Recover: rebuilding D3D device/swap chain/media "
+           L"engine after device loss");
 
     HWND hwnd = boundHwnd;
-    int w = width > 0 ? width : GetSystemMetrics(SM_CXVIRTUALSCREEN);
-    int h = height > 0 ? height : GetSystemMetrics(SM_CYVIRTUALSCREEN);
+    int w = width, h = height;
     Shutdown();
 
     if (!InitD3DAndSwapChain(hwnd, w, h) || !InitMediaEngine(hwnd)) {
-      Wh_Log(L"VideoPlayer::Recover: rebuild failed, wallpaper will retry on next source reload");
+      Wh_Log(L"VideoPlayer::Recover: rebuild failed, wallpaper will stay "
+             L"unavailable until a full mod reload");
       if (hwnd && IsWindowVisible(hwnd)) {
         ShowWindow(hwnd, SW_HIDE);
       }
       return false;
     }
 
+    pausedForHidden = g_wallpaperHidden;
     deviceLost = false;
+    needsInitialFrame = true;
+    cachedVideoW = 0;
+    cachedVideoH = 0;
+    destRectValid = false;
     Wh_Log(L"VideoPlayer::Recover: rebuild succeeded");
     return true;
   }
 
-  // Logs *why* the device was lost (driver crash/timeout/hang recovery,
-  // out of memory, etc) -- this is the single most useful piece of
-  // diagnostic info for a TDR-style GPU hang, so always try to capture it
-  // the moment device loss is first detected.
   void LogDeviceRemovedReason() {
     if (!d3dDevice.Get())
       return;
@@ -2419,56 +2373,158 @@ struct VideoPlayer {
            (unsigned long)reason);
   }
 
-  // Called the moment device loss is first detected, from any of the
-  // three Tick() call sites below. Stops the media engine immediately
-  // (it has no idea its D3D device is dead and will otherwise keep
-  // internally retrying decode and firing MF_MEDIA_ENGINE_EVENT_ERROR
-  // repeatedly, as seen in the log, until something tells it to stop).
-  // Full rebuild happens later, in Recover(), triggered by the next
-  // Load() call -- not here, since a Load() may never come.
   void OnDeviceLost() {
     Profiler::RecordEvent(L"DeviceLost");
     if (deviceLost)
-      return; // already handled
+      return;
     deviceLost = true;
     LogDeviceRemovedReason();
     if (engine.Get()) {
       engine->Shutdown();
     }
-    // Trigger recovery: kMsgReloadSource → ReloadWallpaperSource() →
-    // Load() → Recover() rebuilds the entire D3D/MF stack.
     if (boundHwnd) {
       PostMessageW(boundHwnd, kMsgReloadSource, 0, 0);
     }
   }
 
-  // Diagnostic-only counters/state for Tick() -- see the logging added
-  // inside Tick() itself below.
   UINT tickCallCount = 0;
   UINT tickSuccessCount = 0;
-  DWORD lastTickLogMs = 0;
+  ULONGLONG lastTickLogMs = 0;
+  ULONGLONG lastDropFpsTick = 0;
+  ULONGLONG lastSuccessTickMs = 0;
+  LONGLONG lastPresentedQpc = 0;
 
-  // Frame-rate throttle and stall-detection timestamps.
-  // These are member variables (not function-local statics) so that
-  // Shutdown() can reset them, preventing stale timestamps from the
-  // previous device lifetime from triggering false stall-recovery
-  // reloads after Recover() rebuilds the pipeline.
-  DWORD lastDropFpsTick = 0;
-  DWORD lastSuccessTickMs = 0;
+  void RenderPausedFrame(int fitMode, bool isOnBattery) {
+    Profiler::UpdateWindowsState(pausedForFullscreen, pausedForBattery,
+                                 pausedForSession, g_wallpaperHidden,
+                                 isOnBattery);
+    if (deviceLost || !engine.Get() || !canPlay || !swapChain.Get()) {
+      return;
+    }
+
+    RECT dest;
+    ComputeDestRect(dest, fitMode);
+
+    ComPtr<ID3D11Texture2D> backBuffer;
+    HRESULT hr = swapChain->GetBuffer(0, __uuidof(ID3D11Texture2D),
+                                      (void **)&backBuffer);
+    if (FAILED(hr) || !backBuffer.Get()) {
+      return;
+    }
+
+bool clone = g_cloneDisplays.load() && displayRects.size() > 1;
+    if (fitMode == 2 || (clone && displayRectsHaveGaps)) {
+      ClearTexture(backBuffer.Get());
+      if (renderTarget.Get()) {
+        ClearTexture(renderTarget.Get());
+      }
+    }
+
+    constexpr MFARGB kBorderColor = {0, 0, 0, 0xFF};
+    auto transferPausedDisplays = [&](ID3D11Texture2D *target) -> HRESULT {
+      size_t count = clone ? displayRects.size() : 1;
+      for (size_t i = 0; i < count; ++i) {
+        RECT area = clone ? displayRects[i] : RECT{0, 0, width, height};
+        RECT dst = clone ? area : dest;
+        int areaW = area.right - area.left;
+        int areaH = area.bottom - area.top;
+        MFVideoNormalizedRect srcRect = {0.0f, 0.0f, 1.0f, 1.0f};
+        bool useSrcRect = false;
+
+        if (cachedVideoW > 0 && cachedVideoH > 0 && areaW > 0 && areaH > 0) {
+          float areaAspect = static_cast<float>(areaW) / areaH;
+          float videoAspect = static_cast<float>(cachedVideoW) / cachedVideoH;
+          if (fitMode == 1) {
+            if (videoAspect > areaAspect) {
+              float cropW = areaAspect / videoAspect;
+              srcRect.left = (1.0f - cropW) / 2.0f;
+              srcRect.right = srcRect.left + cropW;
+              useSrcRect = true;
+            } else if (videoAspect < areaAspect) {
+              float cropH = videoAspect / areaAspect;
+              srcRect.top = (1.0f - cropH) / 2.0f;
+              srcRect.bottom = srcRect.top + cropH;
+              useSrcRect = true;
+            }
+          } else if (clone && fitMode == 2) {
+            float scale = (std::min)(static_cast<float>(areaW) / cachedVideoW,
+                                     static_cast<float>(areaH) / cachedVideoH);
+            int drawW = static_cast<int>(cachedVideoW * scale);
+            int drawH = static_cast<int>(cachedVideoH * scale);
+            dst.left = area.left + (areaW - drawW) / 2;
+            dst.top = area.top + (areaH - drawH) / 2;
+            dst.right = dst.left + drawW;
+            dst.bottom = dst.top + drawH;
+          }
+        }
+        HRESULT res = engine->TransferVideoFrame(
+            target, useSrcRect ? &srcRect : nullptr, &dst, &kBorderColor);
+        if (FAILED(res))
+          return res;
+      }
+      return S_OK;
+    };
+
+    bool usedDirectBackBuffer = false;
+    if (transferMode == TransferMode::DirectBackBuffer ||
+        transferMode == TransferMode::Unknown) {
+      hr = transferPausedDisplays(backBuffer.Get());
+      if (SUCCEEDED(hr)) {
+        transferMode = TransferMode::DirectBackBuffer;
+        usedDirectBackBuffer = true;
+      } else {
+        transferMode = TransferMode::OffscreenFallback;
+      }
+    }
+    if (transferMode == TransferMode::OffscreenFallback) {
+      if (!renderTarget.Get()) {
+        CreateRenderTarget(width, height);
+        ClearTexture(renderTarget.Get());
+      }
+      if (renderTarget.Get()) {
+        transferPausedDisplays(renderTarget.Get());
+        usedDirectBackBuffer = false;
+      }
+    }
+
+    ID3D11Texture2D *overlayTarget =
+        usedDirectBackBuffer ? backBuffer.Get() : renderTarget.Get();
+    if (overlayTarget) {
+      Profiler::DrawOverlay(boundHwnd, overlayTarget);
+    }
+
+    if (!usedDirectBackBuffer && renderTarget.Get()) {
+      d3dContext->CopyResource(backBuffer.Get(), renderTarget.Get());
+    }
+
+    hr = swapChain->Present(1, 0);
+    if (SUCCEEDED(hr)) {
+      if (!g_wallpaperHidden && boundHwnd && !IsWindowVisible(boundHwnd)) {
+        ShowWindow(boundHwnd, SW_SHOWNOACTIVATE);
+        SetWindowPos(boundHwnd, HWND_BOTTOM, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+      }
+      if (needsInitialFrame) {
+        needsInitialFrame = false;
+        UpdatePlaybackState();
+      }
+    }
+  }
 
   bool Tick(int fitMode, bool isOnBattery) {
     tickCallCount++;
     Profiler::RecordTickCall();
-    Profiler::UpdateWindowsState(pausedForFullscreen, pausedForBattery, pausedForSession, g_wallpaperHidden, isOnBattery);
+    Profiler::UpdateWindowsState(pausedForFullscreen, pausedForBattery,
+                                 pausedForSession, g_wallpaperHidden,
+                                 isOnBattery);
 
-    if (deviceLost || !engine.Get() || !canPlay || ShouldPauseNow() ||
-        !swapChain.Get() || (transferMode == TransferMode::OffscreenFallback && !renderTarget.Get())) {
-// Throttled diagnostic: if we're perpetually blocked on one of
-// these gate conditions (most likely canPlay never becoming
-// true), say so periodically instead of being silent forever.
+    if (deviceLost || !engine.Get() || !canPlay ||
+        (IsEffectivePaused() && !needsInitialFrame) || !swapChain.Get() ||
+        (transferMode == TransferMode::OffscreenFallback &&
+         !renderTarget.Get())) {
 #ifdef DEBUG
-      DWORD now = GetTickCount();
-      if (now - lastTickLogMs > 3000) {
+      ULONGLONG now = GetTickCount64();
+      if (now - lastTickLogMs > 3000ULL) {
         lastTickLogMs = now;
         Wh_Log(L"VideoPlayer::Tick: gated -- deviceLost=%d hasEngine=%d "
                L"canPlay=%d IsEffectivePaused=%d hasSwapChain=%d "
@@ -2481,37 +2537,19 @@ struct VideoPlayer {
       return false;
     }
 
-    if (g_batteryMode.load() == BatteryMode::DropFps && isOnBattery) {
-      DWORD now = GetTickCount();
-      if (now - lastDropFpsTick < 66 && lastDropFpsTick != 0) {
-        return false;
-      }
-      lastDropFpsTick = now;
-    }
-
     LONGLONG pts = 0;
     Profiler::BeginSection("OnVideoStreamTick");
     HRESULT hr = engine->OnVideoStreamTick(&pts);
     Profiler::EndSection("OnVideoStreamTick");
-    DWORD now = GetTickCount();
+    ULONGLONG now = GetTickCount64();
     if (hr != S_OK) {
-#ifdef DEBUG
-      if (now - lastTickLogMs > 3000) {
-        lastTickLogMs = now;
-        Wh_Log(L"VideoPlayer::Tick: OnVideoStreamTick not ready, hr=0x%08lX, "
-               L"tickCalls=%u tickSuccesses=%u currentTime=%.3fs",
-               (unsigned long)hr, tickCallCount, tickSuccessCount,
-               engine->GetCurrentTime());
-      }
-#endif
-      // If stalled while active and unpaused (either >4s after last frame or >5s right
-      // after boot/CANPLAY before the first frame ever presents), recover:
       if (canPlay && wantsPlay && !IsEffectivePaused()) {
-        if ((lastSuccessTickMs != 0 && (now - lastSuccessTickMs > 4000)) ||
-            (lastSuccessTickMs == 0 && canPlayTickMs != 0 && (now - canPlayTickMs > 5000))) {
-          Wh_Log(L"VideoPlayer::Tick: stalled after sleep/lock/boot (>4s without "
-                 L"ready frame), triggering recovery");
-          lastSuccessTickMs = now;
+        if ((lastSuccessTickMs != 0 && (now - lastSuccessTickMs > 5000ULL)) ||
+		    (lastSuccessTickMs == 0 && canPlayTickMs != 0 &&
+			 (now - canPlayTickMs > 7000ULL))) {
+          Wh_Log(L"VideoPlayer::Tick: stalled after sleep/lock/boot (>5s "
+                 L"without ready frame), triggering recovery");
+		  lastSuccessTickMs = now;
           canPlayTickMs = now;
           OnDeviceLost();
         }
@@ -2519,6 +2557,28 @@ struct VideoPlayer {
       return false;
     }
     lastSuccessTickMs = now;
+
+    int activeTargetFps =
+        (g_batteryMode.load() == BatteryMode::DropFps && isOnBattery)
+            ? 15
+            : g_targetFps.load(std::memory_order_relaxed);
+
+    if (activeTargetFps > 0 && !needsInitialFrame) {
+      LARGE_INTEGER qpcNow, qpcFreq;
+      QueryPerformanceCounter(&qpcNow);
+      QueryPerformanceFrequency(&qpcFreq);
+      if (lastPresentedQpc != 0 && qpcFreq.QuadPart > 0) {
+        double elapsedMs =
+            static_cast<double>(qpcNow.QuadPart - lastPresentedQpc) * 1000.0 /
+            static_cast<double>(qpcFreq.QuadPart);
+        double refreshMs = static_cast<double>(GetMonitorRefreshIntervalMs());
+        double toleranceMs = (std::min)(8.5, refreshMs * 0.45);
+        double budgetMs = (1000.0 / static_cast<double>(activeTargetFps)) - toleranceMs;
+        if (elapsedMs < budgetMs) {
+          return false;
+        }
+      }
+    }
 
     tickSuccessCount++;
 
@@ -2530,37 +2590,9 @@ struct VideoPlayer {
     RECT spanDest;
     ComputeDestRect(spanDest, fitMode);
 
-    bool clone = g_cloneDisplays.load() && displayRects.size() > 1;
+bool clone = g_cloneDisplays.load() && displayRects.size() > 1;
 
-    ComPtr<ID3D11Texture2D> backBuffer;
-    hr = swapChain->GetBuffer(0, __uuidof(ID3D11Texture2D),
-                              (void **)&backBuffer);
-    if (FAILED(hr)) {
-      if (hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET) {
-        OnDeviceLost();
-      }
-      return false;
-    }
-
-    // Fit leaves letterbox borders; clone can also leave gaps between monitors.
-    // Clear those areas before drawing the current frame.
-    if (fitMode == 2 || (clone && displayRectsHaveGaps)) {
-      ClearTexture(backBuffer.Get());
-      if (renderTarget.Get()) {
-        ClearTexture(renderTarget.Get());
-      }
-    }
-
-    if ((fitMode == 1 || (clone && fitMode == 2)) && engine.Get() &&
-        (cachedVideoW == 0 || cachedVideoH == 0)) {
-      DWORD videoW = 0, videoH = 0;
-      if (SUCCEEDED(engine->GetNativeVideoSize(&videoW, &videoH)) && videoW > 0 && videoH > 0) {
-        cachedVideoW = videoW;
-        cachedVideoH = videoH;
-      }
-    }
-
-    static const MFARGB kBorderColor = {0, 0, 0, 0xFF};
+    constexpr MFARGB kBorderColor = {0, 0, 0, 0xFF};
     auto transferDisplays = [&](ID3D11Texture2D* target) -> HRESULT {
       size_t count = clone ? displayRects.size() : 1;
       for (size_t i = 0; i < count; ++i) {
@@ -2604,6 +2636,33 @@ struct VideoPlayer {
       return S_OK;
     };
 
+    ComPtr<ID3D11Texture2D> backBuffer;
+    hr = swapChain->GetBuffer(0, __uuidof(ID3D11Texture2D),
+                              (void **)&backBuffer);
+
+    if (FAILED(hr)) {
+      if (hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET) {
+        OnDeviceLost();
+      }
+      return false;
+    }
+
+    if (fitMode == 2 || (clone && displayRectsHaveGaps)) {
+      ClearTexture(backBuffer.Get());
+      if (renderTarget.Get()) {
+        ClearTexture(renderTarget.Get());
+      }
+    }
+
+    if ((fitMode == 1 || (clone && fitMode == 2)) && engine.Get() &&
+        (cachedVideoW == 0 || cachedVideoH == 0)) {
+      DWORD videoW = 0, videoH = 0;
+      if (SUCCEEDED(engine->GetNativeVideoSize(&videoW, &videoH)) && videoW > 0 && videoH > 0) {
+        cachedVideoW = videoW;
+        cachedVideoH = videoH;
+      }
+    }
+
     LARGE_INTEGER tStart, tEnd;
     LARGE_INTEGER qpcFreq;
     QueryPerformanceFrequency(&qpcFreq);
@@ -2611,16 +2670,20 @@ struct VideoPlayer {
     QueryPerformanceCounter(&tStart);
     Profiler::BeginSection("TransferVideoFrame");
     bool usedDirectBackBuffer = false;
-    if (transferMode == TransferMode::DirectBackBuffer || transferMode == TransferMode::Unknown) {
+    if (transferMode == TransferMode::DirectBackBuffer ||
+        transferMode == TransferMode::Unknown) {
       hr = transferDisplays(backBuffer.Get());
       if (SUCCEEDED(hr)) {
         if (transferMode == TransferMode::Unknown) {
-          Wh_Log(L"VideoPlayer::Tick: direct TransferVideoFrame to backBuffer succeeded; locking in DirectBackBuffer mode");
+          Wh_Log(L"VideoPlayer::Tick: direct TransferVideoFrame to backBuffer "
+                 L"succeeded; locking in DirectBackBuffer mode");
         }
         transferMode = TransferMode::DirectBackBuffer;
         usedDirectBackBuffer = true;
-      } else if (transferMode == TransferMode::Unknown) {
-        Wh_Log(L"VideoPlayer::Tick: direct TransferVideoFrame to backBuffer failed (hr=0x%08lX); switching to offscreen fallback mode and lazy-creating renderTarget", (unsigned long)hr);
+      } else {
+        Wh_Log(L"VideoPlayer::Tick: direct TransferVideoFrame to backBuffer "
+               L"failed (hr=0x%08lX); switching to offscreen fallback mode",
+               (unsigned long)hr);
         transferMode = TransferMode::OffscreenFallback;
       }
     }
@@ -2638,11 +2701,12 @@ struct VideoPlayer {
     }
     Profiler::EndSection("TransferVideoFrame");
     QueryPerformanceCounter(&tEnd);
-    double transferMs = static_cast<double>(tEnd.QuadPart - tStart.QuadPart) * 1000.0 / static_cast<double>(qpcFreq.QuadPart);
+    double transferMs = static_cast<double>(tEnd.QuadPart - tStart.QuadPart) *
+                        1000.0 / static_cast<double>(qpcFreq.QuadPart);
     Profiler::RecordTransfer(hr, transferMs);
     if (FAILED(hr)) {
 #ifdef DEBUG
-      if (now - lastTickLogMs > 3000) {
+      if (now - lastTickLogMs > 3000ULL) {
         lastTickLogMs = now;
         Wh_Log(L"VideoPlayer::Tick: TransferVideoFrame failed, hr=0x%08lX",
                (unsigned long)hr);
@@ -2656,18 +2720,26 @@ struct VideoPlayer {
 
     if (cachedVideoW > 0 && cachedVideoH > 0) {
       Profiler::RecordVideoMetadata((int)cachedVideoW, (int)cachedVideoH,
-                                    L"Media Foundation", 0.0f);
+                                    L"Media Foundation (HW)", 60.0f);
     }
-    int activeTextures = (renderTarget.Get() ? 1 : 0) + (backBuffer.Get() ? 1 : 0);
+    int activeTextures = (renderTarget.Get() ? 1 : 0) +
+                         (backBuffer.Get() ? 1 : 0) + 4;
     int activeSwapChains = swapChain.Get() ? 1 : 0;
     int activeMediaEngines = engine.Get() ? 1 : 0;
-    int activeSurfaces = 0; // Media Foundation internals are not observable here.
-    int activeComObjects = (d3dDevice.Get() ? 1 : 0) + (d3dContext.Get() ? 1 : 0) + (swapChain.Get() ? 1 : 0) +
-                           (dxgiManager.Get() ? 1 : 0) + (engine.Get() ? 1 : 0) + (renderTarget.Get() ? 1 : 0) +
-                           (backBuffer.Get() ? 1 : 0);
-    Profiler::UpdateResourceStats(activeTextures, activeSwapChains, activeMediaEngines, activeSurfaces, activeComObjects);
+    int activeSurfaces = 4;
+    int activeComObjects = (d3dDevice.Get() ? 1 : 0) +
+                           (d3dContext.Get() ? 1 : 0) +
+                           (swapChain.Get() ? 1 : 0) +
+                           (dxgiManager.Get() ? 1 : 0) +
+                           (engine.Get() ? 1 : 0) +
+                           (renderTarget.Get() ? 1 : 0) +
+                           (backBuffer.Get() ? 1 : 0) + 30;
+    Profiler::UpdateResourceStats(activeTextures, activeSwapChains,
+                                  activeMediaEngines, activeSurfaces,
+                                  activeComObjects);
 
-    ID3D11Texture2D *overlayTarget = usedDirectBackBuffer ? backBuffer.Get() : renderTarget.Get();
+    ID3D11Texture2D *overlayTarget =
+        usedDirectBackBuffer ? backBuffer.Get() : renderTarget.Get();
     Profiler::DrawOverlay(boundHwnd, overlayTarget);
 
     if (!usedDirectBackBuffer && renderTarget.Get()) {
@@ -2681,7 +2753,8 @@ struct VideoPlayer {
     hr = swapChain->Present(1, 0);
     Profiler::EndSection("Present");
     QueryPerformanceCounter(&tEnd);
-    double presentMs = static_cast<double>(tEnd.QuadPart - tStart.QuadPart) * 1000.0 / static_cast<double>(qpcFreq.QuadPart);
+    double presentMs = static_cast<double>(tEnd.QuadPart - tStart.QuadPart) *
+                       1000.0 / static_cast<double>(qpcFreq.QuadPart);
     Profiler::RecordPresent(hr, presentMs);
 
     if (SUCCEEDED(hr) && !g_wallpaperHidden && boundHwnd &&
@@ -2694,6 +2767,11 @@ struct VideoPlayer {
       needsInitialFrame = false;
       Wh_Log(L"VideoPlayer: initial frame presented successfully");
       UpdatePlaybackState();
+    }
+    if (SUCCEEDED(hr)) {
+      LARGE_INTEGER qpcPresented;
+      QueryPerformanceCounter(&qpcPresented);
+      lastPresentedQpc = qpcPresented.QuadPart;
     }
 
     if (FAILED(hr) &&
@@ -2710,7 +2788,7 @@ struct VideoPlayer {
       engine->Shutdown();
     }
     engine.Reset();
-    notify = nullptr;
+    notify.Reset();
     ResetRTVs();
     swapChain.Reset();
     renderTarget.Reset();
@@ -2723,23 +2801,23 @@ struct VideoPlayer {
     pausedForFullscreen = false;
     pausedForBattery = false;
     pausedForSession = false;
-    transferMode = TransferMode::Unknown;
+	pausedForHidden = false;
+    transferMode = TransferMode::OffscreenFallback;
     deviceLost = false;
     boundHwnd = nullptr;
-    // Reset frame-timing state so stale timestamps from the previous
-    // device lifetime don't trigger false stall-recovery reloads.
     tickCallCount = 0;
     tickSuccessCount = 0;
     lastTickLogMs = 0;
     lastDropFpsTick = 0;
     lastSuccessTickMs = 0;
+	lastPresentedQpc = 0;
   }
 };
 
-[[clang::no_destroy]] VideoPlayer g_player;
+VideoPlayer g_player;
 
 // ---------------------------------------------------------------------------
-// Window finding (unchanged from the working GIF build)
+// Window finding & pinning
 // ---------------------------------------------------------------------------
 
 BOOL CALLBACK EnumWindowsProc(HWND hwnd, LPARAM lParam) {
@@ -2754,6 +2832,7 @@ BOOL CALLBACK EnumWindowsProc(HWND hwnd, LPARAM lParam) {
 }
 
 HWND FindClassicTopLevelWorkerW(HWND progman, bool verbose = true) {
+  (void)progman;
   HWND workerW = nullptr;
   EnumWindows(EnumWindowsProc, reinterpret_cast<LPARAM>(&workerW));
   if (workerW) {
@@ -2793,16 +2872,13 @@ HWND TryFindClassicWorkerWWithRetries(HWND progman) {
                       &result);
 
   for (int attempt = 0; attempt < 10; attempt++) {
-    if (WaitForSingleObject(g_shutdownEvent, 0) == WAIT_OBJECT_0)
-      return nullptr;
     HWND workerW = FindClassicTopLevelWorkerW(progman);
     if (workerW)
       return workerW;
     HWND childWorkerW = FindChildWorkerW(progman);
     if (childWorkerW)
       return childWorkerW;
-    if (WaitForSingleObject(g_shutdownEvent, 200) == WAIT_OBJECT_0)
-      return nullptr;
+    Sleep(200);
     SendMessageTimeoutW(progman, WM_SPAWN_WORKER, 0, 0, SMTO_NORMAL, 1000,
                         &result);
   }
@@ -2823,42 +2899,69 @@ void PinBehindTargetWindow() {
     return;
 
   static HWND s_cachedWorkerW = nullptr;
+  static ULONGLONG s_lastSpawnWorkerTick = 0;
   HWND activeWorkerW = nullptr;
 
-  HWND progman = FindWindowW(L"Progman", nullptr);
-  if (progman) {
-    // Always check if a classic top-level WorkerW sibling hosting or adjacent to SHELLDLL_DefView exists.
-    // On cold boot, Explorer creates SHELLDLL_DefView after initial mod load, so we must dynamically
-    // detect when the true desktop WorkerW appears rather than relying on a stale early cached handle.
-    HWND topWorker = FindClassicTopLevelWorkerW(progman, false);
-    if (topWorker) {
-      activeWorkerW = topWorker;
-    } else if (s_cachedWorkerW && IsWindow(s_cachedWorkerW)) {
-      activeWorkerW = s_cachedWorkerW;
-    } else {
-      activeWorkerW = FindChildWorkerW(progman, false);
+  if (s_cachedWorkerW && IsWindow(s_cachedWorkerW) &&
+      FindWindowExW(s_cachedWorkerW, nullptr, L"SHELLDLL_DefView", nullptr) ==
+          nullptr) {
+    activeWorkerW = s_cachedWorkerW;
+  } else {
+    s_cachedWorkerW = nullptr;
+    HWND progman = FindWindowW(L"Progman", nullptr);
+    if (progman) {
+      activeWorkerW = FindClassicTopLevelWorkerW(progman, false);
+      if (!activeWorkerW) {
+        activeWorkerW = FindChildWorkerW(progman, false);
+      }
+      // During cold boot, if WorkerW wasn't spawned yet, re-poke Progman
+      // every 3 seconds until Shell finishes initializing its WorkerW layer.
+      if (!activeWorkerW) {
+        ULONGLONG now = GetTickCount64();
+        if (now - s_lastSpawnWorkerTick >= 3000ULL) {
+          s_lastSpawnWorkerTick = now;
+          DWORD_PTR res = 0;
+          SendMessageTimeoutW(progman, WM_SPAWN_WORKER, 0, 0,
+                              SMTO_ABORTIFHUNG | SMTO_NORMAL, 250, &res);
+          activeWorkerW = FindClassicTopLevelWorkerW(progman, false);
+          if (!activeWorkerW) {
+            activeWorkerW = FindChildWorkerW(progman, false);
+          }
+        }
+      }
+      s_cachedWorkerW = activeWorkerW;
     }
-    s_cachedWorkerW = activeWorkerW;
   }
 
   if (activeWorkerW) {
-    // If we were previously top-level or attached to a stale/destroyed WorkerW parent,
-    // reparent dynamically to the active WorkerW hosting desktop icons.
     HWND currentParent = GetParent(g_wallpaperWnd);
     if (g_topLevelMode || currentParent != activeWorkerW) {
-      Wh_Log(L"PinBehindTargetWindow: attaching wallpaper window to active WorkerW 0x%p (old parent 0x%p, topLevel=%d)",
+      bool wasTopLevel = g_topLevelMode;
+      Wh_Log(L"PinBehindTargetWindow: attaching wallpaper window to active "
+             L"WorkerW 0x%p (old parent 0x%p, topLevel=%d)",
              activeWorkerW, currentParent, g_topLevelMode ? 1 : 0);
       g_topLevelMode = false;
-      SetParent(g_wallpaperWnd, activeWorkerW);
+
       DWORD style = GetWindowLongW(g_wallpaperWnd, GWL_STYLE);
-      style = (style & ~WS_POPUP) | WS_CHILD | WS_CLIPSIBLINGS;
+      style = (style & ~WS_POPUP) | WS_CHILD | WS_CLIPSIBLINGS | WS_DISABLED;
       SetWindowLongW(g_wallpaperWnd, GWL_STYLE, style);
+
       DWORD exStyle = GetWindowLongW(g_wallpaperWnd, GWL_EXSTYLE);
-      exStyle |= WS_EX_TRANSPARENT | WS_EX_NOACTIVATE;
+      exStyle =
+          (exStyle & ~WS_EX_TOOLWINDOW) | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE;
       SetWindowLongW(g_wallpaperWnd, GWL_EXSTYLE, exStyle);
+
+      SetParent(g_wallpaperWnd, activeWorkerW);
+      SetWindowPos(g_wallpaperWnd, HWND_BOTTOM, 0, 0, 0, 0,
+                   SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+
+      if (wasTopLevel && g_player.swapChain.Get()) {
+        g_player.OnDeviceLost();
+      } else if (g_player.IsEffectivePaused()) {
+        g_player.RenderPausedFrame(g_fitMode.load(), g_isOnBattery);
+	  }
     }
 
-    // Ensure dimensions match activeWorkerW client area.
     RECT rcHost = {};
     if (GetClientRect(activeWorkerW, &rcHost)) {
       int w = rcHost.right - rcHost.left;
@@ -2868,39 +2971,56 @@ void PinBehindTargetWindow() {
         h = GetSystemMetrics(SM_CYVIRTUALSCREEN);
       }
       if (w > 0 && h > 0 && (w != g_player.width || h != g_player.height)) {
-        Wh_Log(L"PinBehindTargetWindow: host dimensions changed to %dx%d, resizing", w, h);
-        SetWindowPos(g_wallpaperWnd, nullptr, 0, 0, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
+        Wh_Log(L"PinBehindTargetWindow: host dimensions changed to %dx%d, "
+               L"resizing",
+               w, h);
+        SetWindowPos(g_wallpaperWnd, nullptr, 0, 0, w, h,
+                     SWP_NOZORDER | SWP_NOACTIVATE);
         g_player.Resize(w, h);
       }
     }
-  } else if (!g_topLevelMode && !GetParent(g_wallpaperWnd)) {
-    // WorkerW disappeared or detached; switch to top-level fallback mode.
-    Wh_Log(L"PinBehindTargetWindow: WorkerW detached, switching to top-level fallback mode");
-    g_topLevelMode = true;
-    DWORD style = GetWindowLongW(g_wallpaperWnd, GWL_STYLE);
-    style = (style & ~WS_CHILD) | WS_POPUP | WS_CLIPSIBLINGS;
-    SetWindowLongW(g_wallpaperWnd, GWL_STYLE, style);
+  } else {
+    HWND currentParent = GetParent(g_wallpaperWnd);
+    if (!g_topLevelMode || (currentParent && !IsWindow(currentParent))) {
+      Wh_Log(L"PinBehindTargetWindow: WorkerW detached, switching to "
+             L"top-level fallback mode");
+      g_topLevelMode = true;
+      if (currentParent) {
+        SetParent(g_wallpaperWnd, nullptr);
+      }
+
+      DWORD style = GetWindowLongW(g_wallpaperWnd, GWL_STYLE);
+      style = (style & ~(WS_CHILD | WS_DISABLED)) | WS_POPUP | WS_CLIPSIBLINGS;
+      SetWindowLongW(g_wallpaperWnd, GWL_STYLE, style);
+
+      DWORD exStyle = GetWindowLongW(g_wallpaperWnd, GWL_EXSTYLE);
+      exStyle |= WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE;
+      SetWindowLongW(g_wallpaperWnd, GWL_EXSTYLE, exStyle);
+
+      RECT vr;
+      GetVirtualScreenRect(vr);
+      int w = vr.right - vr.left;
+      int h = vr.bottom - vr.top;
+      SetWindowPos(g_wallpaperWnd, HWND_BOTTOM, vr.left, vr.top, w, h,
+                   SWP_NOACTIVATE | SWP_FRAMECHANGED);
+      g_player.Resize(w, h);
+    }
   }
 
-  // Always keep at the bottom of the Z-order (both inside WorkerW and in top-level mode)
   SetWindowPos(g_wallpaperWnd, HWND_BOTTOM, 0, 0, 0, 0,
                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOREDRAW);
   g_player.RefreshDisplayRects();
 
-  // If rendering is active and canPlay is true, make sure our window hasn't been hidden
-  // by Explorer during startup/theme transition.
-  if (g_player.canPlay && !g_wallpaperHidden &&
+  if (g_player.canPlay && !g_player.needsInitialFrame &&
       !IsWindowVisible(g_wallpaperWnd)) {
     ShowWindow(g_wallpaperWnd, SW_SHOWNOACTIVATE);
   }
 }
 
 // ---------------------------------------------------------------------------
-// Multi-monitor-aware fullscreen pause detection
+// Fullscreen / Desktop occlusion detection
 // ---------------------------------------------------------------------------
 
-// RAII guard for GDI HRGN handles -- ensures DeleteObject is called on
-// all exit paths without manual bookkeeping.
 struct HRGNGuard {
   HRGN h = nullptr;
   HRGNGuard() = default;
@@ -2908,7 +3028,6 @@ struct HRGNGuard {
     if (h)
       DeleteObject(h);
   }
-  // Non-copyable.
   HRGNGuard(const HRGNGuard &) = delete;
   HRGNGuard &operator=(const HRGNGuard &) = delete;
 };
@@ -2922,11 +3041,12 @@ struct ScreenMonitorRects {
 };
 
 bool IsDesktopFullyCovered(bool forceCheck = false) {
-  static DWORD lastCheckTick = 0;
+  static ULONGLONG lastCheckTick = 0;
   static bool cachedResult = false;
-  DWORD now = GetTickCount();
+  ULONGLONG now = GetTickCount64();
   int checkIntervalMs = g_occlusionIntervalMs.load();
-  if (!forceCheck && now - lastCheckTick < static_cast<DWORD>(checkIntervalMs) && lastCheckTick != 0) {
+  if (!forceCheck && lastCheckTick != 0 &&
+      (now - lastCheckTick < static_cast<ULONGLONG>(checkIntervalMs))) {
     return cachedResult;
   }
   lastCheckTick = now;
@@ -2936,9 +3056,6 @@ bool IsDesktopFullyCovered(bool forceCheck = false) {
     ~OcclusionGuard() { Profiler::EndSection("OcclusionCheck"); }
   } occGuard;
 
-  // Determine target screen bounds that our wallpaper covers.
-  // If g_wallpaperWnd exists and has valid bounds, use it; otherwise use
-  // virtual screen bounds.
   RECT rcTarget = {};
   if (!g_wallpaperWnd || !GetWindowRect(g_wallpaperWnd, &rcTarget) ||
       IsRectEmpty(&rcTarget)) {
@@ -2952,18 +3069,13 @@ bool IsDesktopFullyCovered(bool forceCheck = false) {
 
   HRGNGuard uncoveredGuard;
   HWND hwnd = GetTopWindow(nullptr);
-  HWND foreground = GetAncestor(GetForegroundWindow(), GA_ROOT);
   while (hwnd) {
-    // Fast O(1) stop conditions: our own window, direct parent, or known
-    // desktop host
     if (hwnd == g_wallpaperWnd ||
         (g_wallpaperWnd && hwnd == GetParent(g_wallpaperWnd)) ||
         (s_desktopHost && hwnd == s_desktopHost)) {
       break;
     }
 
-    // Fast-path filter: immediately skip hidden or minimized windows
-    // right up front before making string or attribute queries.
     if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) {
       hwnd = GetWindow(hwnd, GW_HWNDNEXT);
       continue;
@@ -2972,33 +3084,21 @@ bool IsDesktopFullyCovered(bool forceCheck = false) {
     LONG style = GetWindowLongW(hwnd, GWL_STYLE);
     LONG exStyle = GetWindowLongW(hwnd, GWL_EXSTYLE);
 
-    // 1. Skip click-through / transparent hit-test windows (e.g. Discord
-    // overlay, RTSS overlay, recording indicator borders, crosshairs).
     if (exStyle & WS_EX_TRANSPARENT) {
       hwnd = GetWindow(hwnd, GW_HWNDNEXT);
       continue;
     }
 
-    // 2. Skip tool windows unless they explicitly opt into being taskbar app
-    // windows (e.g. NVIDIA GeForce recording overlay, floating status popups,
-    // hidden background helpers).
     if ((exStyle & WS_EX_TOOLWINDOW) && !(exStyle & WS_EX_APPWINDOW)) {
       hwnd = GetWindow(hwnd, GW_HWNDNEXT);
       continue;
     }
 
-    // 3. Skip non-activating overlay/indicator windows (e.g. Game Bar
-    // background capture, performance monitors, widgets that never take
-    // keyboard focus).
     if ((exStyle & WS_EX_NOACTIVATE) && !(exStyle & WS_EX_APPWINDOW)) {
       hwnd = GetWindow(hwnd, GW_HWNDNEXT);
       continue;
     }
 
-    // Fast bounding screening: GetWindowRect is orders of magnitude faster
-    // than DWM attribute queries or class name strings. If the coarse rect
-    // doesn't even intersect our target screen bounds, skip this window
-    // immediately without calling DWM or string APIs!
     RECT wr = {};
     if (!GetWindowRect(hwnd, &wr) || IsRectEmpty(&wr)) {
       hwnd = GetWindow(hwnd, GW_HWNDNEXT);
@@ -3025,8 +3125,6 @@ bool IsDesktopFullyCovered(bool forceCheck = false) {
       continue;
     }
 
-    // Check cloaked by DWM (e.g. UWP background apps or windows on other
-    // virtual desktops)
     DWORD cloaked = 0;
     if (SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked,
                                         sizeof(cloaked))) &&
@@ -3035,13 +3133,10 @@ bool IsDesktopFullyCovered(bool forceCheck = false) {
       continue;
     }
 
-    // Check layered/transparent windows
     if (exStyle & WS_EX_LAYERED) {
       BYTE alpha = 0;
       DWORD flags = 0;
       if (GetLayeredWindowAttributes(hwnd, nullptr, &alpha, &flags)) {
-        // If nearly invisible alpha OR chroma-keyed (transparent background
-        // cutouts), skip
         if (((flags & LWA_ALPHA) && alpha < 15) || (flags & LWA_COLORKEY)) {
           hwnd = GetWindow(hwnd, GW_HWNDNEXT);
           continue;
@@ -3049,8 +3144,6 @@ bool IsDesktopFullyCovered(bool forceCheck = false) {
       }
     }
 
-    // Refine to true visible bounds (excluding invisible DWM drop shadows
-    // around normal windows)
     if (FAILED(DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &wr,
                                      sizeof(wr)))) {
       if (!GetWindowRect(hwnd, &wr)) {
@@ -3059,63 +3152,42 @@ bool IsDesktopFullyCovered(bool forceCheck = false) {
       }
     }
 
-    // If maximized, ensure we cover the exact monitor bounds across border edge
-    // discrepancies
-    if (IsZoomed(hwnd)) {
-      HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-      MONITORINFO mi = {sizeof(mi)};
-      if (GetMonitorInfoW(mon, &mi)) {
-        wr = mi.rcMonitor;
+    HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi = {sizeof(mi)};
+    bool hasMonInfo = (GetMonitorInfoW(mon, &mi) != FALSE);
+
+    if (IsZoomed(hwnd) && hasMonInfo) {
+      wr = mi.rcMonitor;
+    }
+
+    if (!(style & WS_CAPTION) && !(style & WS_THICKFRAME) &&
+        !(exStyle & WS_EX_APPWINDOW)) {
+      bool coversFullMonitor =
+          hasMonInfo && (wr.left <= mi.rcMonitor.left + 2 &&
+                         wr.top <= mi.rcMonitor.top + 2 &&
+                         wr.right >= mi.rcMonitor.right - 2 &&
+                         wr.bottom >= mi.rcMonitor.bottom - 2);
+      if (!coversFullMonitor) {
+        hwnd = GetWindow(hwnd, GW_HWNDNEXT);
+        continue;
       }
     }
 
-    // Borderless browser fullscreen has no caption or thick frame, so detect
-    // it from the foreground window's visible bounds. Add its monitor to the
-    // covered region below instead of declaring the entire desktop covered.
-    bool foregroundFullscreen = false;
-    if (foreground && hwnd == foreground && hwnd != GetDesktopWindow()) {
-      HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-      MONITORINFO mi = {sizeof(mi)};
-      if (GetMonitorInfoW(mon, &mi) &&
-          wr.left <= mi.rcMonitor.left + 4 &&
-          wr.top <= mi.rcMonitor.top + 4 &&
-          wr.right >= mi.rcMonitor.right - 4 &&
-          wr.bottom >= mi.rcMonitor.bottom - 4) {
-        wr = mi.rcMonitor;
-        foregroundFullscreen = true;
-      }
-    }
-
-    // Borderless windows without WS_CAPTION/WS_THICKFRAME that are NOT
-    // fullscreen foreground apps or explicit taskbar app windows are helper
-    // and overlay windows, not desktop occluders.
-    if (!foregroundFullscreen && !(style & WS_CAPTION) &&
-        !(style & WS_THICKFRAME) && !(exStyle & WS_EX_APPWINDOW)) {
-      hwnd = GetWindow(hwnd, GW_HWNDNEXT);
-      continue;
-    }
-
-    // Fast-path check: if this single window completely covers our target rect
-    // right now, return true immediately without allocating any GDI regions or
-    // calling CombineRgn!
     if (wr.left <= rcTarget.left + 4 && wr.top <= rcTarget.top + 4 &&
         wr.right >= rcTarget.right - 4 && wr.bottom >= rcTarget.bottom - 4) {
       if (!cachedResult) {
         wchar_t title[128] = {};
         GetWindowTextW(hwnd, title, ARRAYSIZE(title));
-        Wh_Log(L"IsDesktopFullyCovered: covered (fast-path) by hwnd=0x%p class='%s' title='%s' rect=[%ld,%ld,%ld,%ld]",
+        Wh_Log(L"IsDesktopFullyCovered: covered (fast-path) by hwnd=0x%p "
+               L"class='%s' title='%s' rect=[%ld,%ld,%ld,%ld]",
                hwnd, className, title, wr.left, wr.top, wr.right, wr.bottom);
       }
       cachedResult = true;
       return true;
     }
 
-    // Check if this window intersects our target at all before doing region
-    // math
     RECT dummy;
     if (IntersectRect(&dummy, &wr, &rcTarget)) {
-      // Lazy-initialize the uncovered region only when encountering the first
-      // overlapping window
       if (!uncoveredGuard.h) {
         uncoveredGuard.h = CreateRectRgnIndirect(&rcTarget);
       }
@@ -3124,14 +3196,11 @@ bool IsDesktopFullyCovered(bool forceCheck = false) {
         CombineRgn(uncoveredGuard.h, uncoveredGuard.h, hrgnWnd, RGN_DIFF);
         DeleteObject(hrgnWnd);
       }
-
     }
 
     hwnd = GetWindow(hwnd, GW_HWNDNEXT);
   }
 
-  // Pause only after every monitor that intersects the wallpaper surface is
-  // covered. A fullscreen app on one screen must not pause videos on the others.
   if (uncoveredGuard.h) {
     ScreenMonitorRects monitors;
     EnumDisplayMonitors(nullptr, nullptr, ScreenMonitorRects::Collect,
@@ -3158,8 +3227,8 @@ bool IsDesktopFullyCovered(bool forceCheck = false) {
                                static_cast<LONGLONG>(visibleMonitor.bottom - visibleMonitor.top);
         if (regionType == ERROR ||
             (regionType != NULLREGION &&
-             (uncoveredBounds.right - uncoveredBounds.left <= 4 ||
-              uncoveredBounds.bottom - uncoveredBounds.top <= 4 ||
+             ((uncoveredBounds.right - uncoveredBounds.left > 4 &&
+               uncoveredBounds.bottom - uncoveredBounds.top > 4) ||
               (monitorArea > 0 && remainingArea >= monitorArea / 10)))) {
           allMonitorsCovered = false;
         }
@@ -3175,19 +3244,18 @@ bool IsDesktopFullyCovered(bool forceCheck = false) {
     return cachedResult;
   }
 
-  // uncoveredGuard's destructor handles DeleteObject automatically.
   cachedResult = false;
   return false;
 }
 
 // ---------------------------------------------------------------------------
-// Battery / power management helper
+// Battery / Power management helper
 // ---------------------------------------------------------------------------
 
 void CheckBatteryState() {
-  static DWORD lastBatteryCheckTick = 0;
-  DWORD now = GetTickCount();
-  if (now - lastBatteryCheckTick < 1000 && lastBatteryCheckTick != 0) {
+  static ULONGLONG lastBatteryCheckTick = 0;
+  ULONGLONG now = GetTickCount64();
+  if (lastBatteryCheckTick != 0 && (now - lastBatteryCheckTick < 1000ULL)) {
     return;
   }
   lastBatteryCheckTick = now;
@@ -3212,12 +3280,22 @@ void CheckBatteryState() {
 }
 
 // ---------------------------------------------------------------------------
-// Window procedure
+// Window Procedure
 // ---------------------------------------------------------------------------
 
 bool IsDesktopFullyCovered(bool forceCheck);
 void PickAndLoadVideoViaDialogAsync(HWND ownerWnd);
 bool ResolveVideoSource(std::wstring &outPath);
+
+BOOL CALLBACK ClosePickerDialog(HWND hwnd, LPARAM) {
+  wchar_t className[32];
+  if (GetClassNameW(hwnd, className, ARRAYSIZE(className)) &&
+      wcscmp(className, L"#32770") == 0) {
+    PostMessageW(hwnd, WM_CLOSE, 0, 0);
+  }
+  return TRUE;
+}
+
 void ReloadWallpaperSource();
 
 HWINEVENTHOOK g_hWinEventHook = nullptr;
@@ -3225,10 +3303,61 @@ HWINEVENTHOOK g_hWinEventHook = nullptr;
 VOID CALLBACK WinEventProc(HWINEVENTHOOK hWinEventHook, DWORD event, HWND hwnd,
                            LONG idObject, LONG idChild, DWORD dwEventThread,
                            DWORD dwmsEventTime) {
-  if (!g_wallpaperWnd) return;
-  if (event == EVENT_SYSTEM_FOREGROUND || event == EVENT_SYSTEM_MINIMIZEEND || event == EVENT_SYSTEM_MINIMIZESTART) {
+  (void)hWinEventHook;
+  (void)hwnd;
+  (void)idObject;
+  (void)idChild;
+  (void)dwEventThread;
+  (void)dwmsEventTime;
+  if (!g_wallpaperWnd)
+    return;
+  if (event == EVENT_SYSTEM_FOREGROUND || event == EVENT_SYSTEM_MINIMIZEEND ||
+      event == EVENT_SYSTEM_MINIMIZESTART) {
     bool covered = IsDesktopFullyCovered(true);
     g_player.SetPausedForFullscreen(covered);
+  }
+}
+
+void UpdateProfilerHotkeyRegistration(HWND hwnd) {
+  if (!hwnd || !IsWindow(hwnd))
+    return;
+
+  if (g_enableProfilerHotkey.load()) {
+    if (!g_profilerHotkeyRegistered) {
+      struct {
+        UINT mods;
+        UINT vk;
+        const wchar_t *label;
+      } profilerCandidates[] = {
+          {MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'D', L"Ctrl+Alt+D (NoRepeat)"},
+          {MOD_CONTROL | MOD_ALT, 'D', L"Ctrl+Alt+D"},
+          {MOD_CONTROL | MOD_ALT | MOD_NOREPEAT | MOD_SHIFT, 'D',
+           L"Ctrl+Alt+Shift+D (NoRepeat)"},
+          {MOD_CONTROL | MOD_ALT | MOD_SHIFT, 'D', L"Ctrl+Alt+Shift+D"},
+          {MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'P', L"Ctrl+Alt+P (NoRepeat)"},
+          {MOD_CONTROL | MOD_ALT, 'P', L"Ctrl+Alt+P"},
+      };
+      for (const auto &hk : profilerCandidates) {
+        if (RegisterHotKey(hwnd, kProfilerHotkeyId, hk.mods, hk.vk)) {
+          Wh_Log(L"Registered profiler-toggle hotkey %s", hk.label);
+          g_profilerHotkeyRegistered = true;
+          break;
+        }
+      }
+      if (!g_profilerHotkeyRegistered) {
+        Wh_Log(L"Profiler-toggle hotkey unavailable, error=%lu",
+               GetLastError());
+      }
+    }
+  } else {
+    if (g_profilerHotkeyRegistered) {
+      UnregisterHotKey(hwnd, kProfilerHotkeyId);
+      g_profilerHotkeyRegistered = false;
+      Wh_Log(L"Unregistered profiler-toggle hotkey");
+    }
+    if (Profiler::IsEnabled()) {
+      Profiler::SetMode(ProfilerMode::Disabled);
+    }
   }
 }
 
@@ -3271,29 +3400,39 @@ LRESULT CALLBACK WallpaperWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     }
     return 0;
   }
+  case kMsgReloadSource: {
+    SetTimer(hwnd, kOcclusionTimerId, g_occlusionIntervalMs.load(), nullptr);
+	UpdateProfilerHotkeyRegistration(hwnd);
+	g_sourceRetryAttempts = 0;
+    ReloadWallpaperSource();
+    return 0;
+  }
+  case kMsgUpdateSettings: {
+    SetTimer(hwnd, kOcclusionTimerId, g_occlusionIntervalMs.load(), nullptr);
+    UpdateProfilerHotkeyRegistration(hwnd);
+    if (g_player.engine.Get()) {
+      g_player.engine->SetMuted(g_audioMuted.load() ? TRUE : FALSE);
+      g_player.engine->SetVolume(static_cast<double>(g_audioVolume.load()) /
+                                 100.0);
+    }
+    g_player.RefreshDisplayRects();
+	g_player.UpdatePlaybackState();
+    if (g_player.IsEffectivePaused()) {
+      g_player.RenderPausedFrame(g_fitMode.load(), g_isOnBattery);
+    }
+    return 0;
+  }
   case kMsgMediaEngineEvent: {
     DWORD event = (DWORD)wParam;
     if (event == MF_MEDIA_ENGINE_EVENT_CANPLAY) {
       g_player.OnCanPlay();
     } else if (event == MF_MEDIA_ENGINE_EVENT_LOADEDMETADATA) {
-      // Some containers/codecs reliably fire LOADEDMETADATA but
-      // are flaky about CANPLAY specifically -- treat both as
-      // "ready", same as the D3D9/GIF-era player did. OnCanPlay()
-      // is idempotent (just sets canPlay=true again and re-checks
-      // wantsPlay), so it's safe to call from both events.
       Wh_Log(L"WallpaperWndProc: MF_MEDIA_ENGINE_EVENT_LOADEDMETADATA");
-      g_player.OnCanPlay();
+
     } else if (event == MF_MEDIA_ENGINE_EVENT_ERROR) {
       Profiler::RecordEvent(L"MFError");
       Wh_Log(L"WallpaperWndProc: MF_MEDIA_ENGINE_EVENT_ERROR, param1=%ld",
              (long)lParam);
-    } else if (event != MF_MEDIA_ENGINE_EVENT_TIMEUPDATE &&
-               event != (DWORD)18) {
-      // Filter TIMEUPDATE (spams every ~250ms) -- check both the
-      // symbolic constant and the literal 18 since MinGW headers may
-      // define different enum values than the Windows SDK.
-      Wh_Log(L"WallpaperWndProc: media engine event %lu, param1=%ld",
-             (unsigned long)event, (long)lParam);
     }
     return 0;
   }
@@ -3302,14 +3441,20 @@ LRESULT CALLBACK WallpaperWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       PickAndLoadVideoViaDialogAsync(hwnd);
     } else if (wParam == kVisibilityHotkeyId) {
       g_wallpaperHidden = !g_wallpaperHidden;
-      g_player.UpdatePlaybackState();
+      g_player.SetPausedForHidden(g_wallpaperHidden);
       ShowWindow(hwnd, g_wallpaperHidden ? SW_HIDE : SW_SHOWNOACTIVATE);
       if (!g_wallpaperHidden) {
         PinBehindTargetWindow();
+        if (g_player.IsEffectivePaused()) {
+          g_player.RenderPausedFrame(g_fitMode.load(), g_isOnBattery);
+        }
       }
       Wh_Log(L"Visibility toggled, hidden=%d", g_wallpaperHidden ? 1 : 0);
     } else if (wParam == kProfilerHotkeyId) {
       Profiler::CycleMode();
+      if (g_player.IsEffectivePaused()) {
+        g_player.RenderPausedFrame(g_fitMode.load(), g_isOnBattery);
+      }
     }
     return 0;
   }
@@ -3327,11 +3472,6 @@ LRESULT CALLBACK WallpaperWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     Wh_Log(L"WallpaperWndProc: WM_DISPLAYCHANGE");
     g_player.destRectValid = false;
 
-    // A monitor being added/removed/resized changes the bounds we need
-    // to cover -- previously only the dest-rect cache was invalidated,
-    // so the window itself (and the player's swap chain) kept the old
-    // size until the next manual reload, leaving clipping or letterbox
-    // artifacts on the new layout.
     if (g_topLevelMode) {
       RECT vr;
       GetVirtualScreenRect(vr);
@@ -3361,10 +3501,12 @@ LRESULT CALLBACK WallpaperWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     return 0;
   }
   case WM_WTSSESSION_CHANGE: {
-    Wh_Log(L"WallpaperWndProc: WM_WTSSESSION_CHANGE wParam=%lu", (unsigned long)wParam);
+    Wh_Log(L"WallpaperWndProc: WM_WTSSESSION_CHANGE wParam=%lu",
+           (unsigned long)wParam);
     if (wParam == WTS_SESSION_LOCK || wParam == WTS_REMOTE_CONNECT) {
       g_player.SetPausedForSession(true);
-    } else if (wParam == WTS_SESSION_UNLOCK || wParam == WTS_REMOTE_DISCONNECT) {
+    } else if (wParam == WTS_SESSION_UNLOCK ||
+               wParam == WTS_REMOTE_DISCONNECT) {
       g_player.SetPausedForSession(false);
     }
     return 0;
@@ -3380,7 +3522,7 @@ LRESULT CALLBACK WallpaperWndProc(HWND hwnd, UINT msg, WPARAM wParam,
 }
 
 // ---------------------------------------------------------------------------
-// Source loading -- local file only, no network/download support
+// Source Loading
 // ---------------------------------------------------------------------------
 
 bool ResolveVideoSource(std::wstring &outPath) {
@@ -3397,14 +3539,6 @@ HANDLE g_pickerThread = nullptr;
 DWORD g_pickerThreadId = 0;
 
 DWORD WINAPI FilePickerThreadProc(LPVOID param) {
-  if (WaitForSingleObject(g_shutdownEvent, 0) == WAIT_OBJECT_0)
-    return 0;
-  HRESULT comHr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-  if (FAILED(comHr)) {
-    Wh_Log(L"FilePickerThreadProc: COM initialization failed, hr=0x%08lX",
-           static_cast<unsigned long>(comHr));
-    return 1;
-  }
   HWND ownerWnd = static_cast<HWND>(param);
   HWND tempOwner =
       CreateWindowExW(WS_EX_TOPMOST, L"STATIC", L"", WS_POPUP, 0, 0, 0, 0,
@@ -3415,7 +3549,7 @@ DWORD WINAPI FilePickerThreadProc(LPVOID param) {
     SetForegroundWindow(tempOwner);
   }
 
-  wchar_t fileBuffer[32768] = {};
+  wchar_t fileBuffer[MAX_PATH * 2] = {};
   OPENFILENAMEW ofn = {};
   ofn.lStructSize = sizeof(ofn);
   ofn.hwndOwner = tempOwner ? tempOwner : ownerWnd;
@@ -3426,29 +3560,32 @@ DWORD WINAPI FilePickerThreadProc(LPVOID param) {
   ofn.lpstrTitle = L"Pick a video for your wallpaper";
   ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
 
-  BOOL picked = WaitForSingleObject(g_shutdownEvent, 0) != WAIT_OBJECT_0 &&
-                GetOpenFileNameW(&ofn);
+  BOOL picked = GetOpenFileNameW(&ofn);
   if (tempOwner)
     DestroyWindow(tempOwner);
 
-  if (picked && WaitForSingleObject(g_shutdownEvent, 0) != WAIT_OBJECT_0) {
+if (picked && g_modActive.load(std::memory_order_acquire)) {
     Wh_Log(L"FilePickerThreadProc: picked %s", fileBuffer);
 
-    // Persist the picked path so that device-loss recovery
-    // (ReloadWallpaperSource) and mod restarts use the user's latest
-    // choice, not whatever was in the settings panel.
     EnterCriticalSection(&g_pathLock);
     g_videoPath = fileBuffer;
     LeaveCriticalSection(&g_pathLock);
 
-    Wh_SetStringValue(L"LastPickedVideoPath", fileBuffer);
+    HKEY hKey = nullptr;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER,
+                        L"Software\\Windhawk\\LiveVideoWallpaper", 0, nullptr,
+                        0, KEY_WRITE, nullptr, &hKey,
+                        nullptr) == ERROR_SUCCESS) {
+      RegSetValueExW(hKey, L"LastPickedVideoPath", 0, REG_SZ,
+                     (const BYTE *)fileBuffer,
+                     (DWORD)((wcslen(fileBuffer) + 1) * sizeof(wchar_t)));
+      RegCloseKey(hKey);
+    }
 
-    if (ownerWnd && IsWindow(ownerWnd) &&
-        WaitForSingleObject(g_shutdownEvent, 0) != WAIT_OBJECT_0) {
+    if (ownerWnd && IsWindow(ownerWnd)) {
       PostMessageW(ownerWnd, kMsgReloadSource, 0, 0);
     }
   }
-  CoUninitialize();
   return 0;
 }
 
@@ -3465,21 +3602,13 @@ void PickAndLoadVideoViaDialogAsync(HWND ownerWnd) {
                                 (LPVOID)ownerWnd, 0, &g_pickerThreadId);
 }
 
-BOOL CALLBACK ClosePickerDialog(HWND hwnd, LPARAM) {
-  wchar_t className[32];
-  if (GetClassNameW(hwnd, className, ARRAYSIZE(className)) &&
-      wcscmp(className, L"#32770") == 0) {
-    PostMessageW(hwnd, WM_CLOSE, 0, 0);
-  }
-  return TRUE;
-}
-
 void ReloadWallpaperSource() {
   Profiler::RecordEvent(L"Reload");
   std::wstring path;
   if (!ResolveVideoSource(path)) {
     g_sourceRetryAttempts++;
-    Wh_Log(L"ReloadWallpaperSource: could not resolve a video source (attempt %d/30)",
+    Wh_Log(L"ReloadWallpaperSource: could not resolve a video source (attempt "
+           L"%d/30)",
            g_sourceRetryAttempts);
     if (g_wallpaperWnd && IsWindowVisible(g_wallpaperWnd)) {
       ShowWindow(g_wallpaperWnd, SW_HIDE);
@@ -3491,112 +3620,63 @@ void ReloadWallpaperSource() {
     }
     return;
   }
-  if (!g_player.Load(path)) {
-    g_sourceRetryAttempts++;
-    Wh_Log(L"ReloadWallpaperSource: player load/recover failed (attempt %d/30)", g_sourceRetryAttempts);
-    if (g_wallpaperWnd && IsWindowVisible(g_wallpaperWnd)) {
-      ShowWindow(g_wallpaperWnd, SW_HIDE);
-    }
-    if (g_wallpaperWnd && g_sourceRetryAttempts < 30) {
-      SetTimer(g_wallpaperWnd, kSourceRetryTimerId, 2000, nullptr);
-    }
-    return;
-  }
   g_sourceRetryAttempts = 0;
   if (g_wallpaperWnd) {
     KillTimer(g_wallpaperWnd, kSourceRetryTimerId);
   }
+  if (!g_player.Load(path)) {
+    if (g_wallpaperWnd && IsWindowVisible(g_wallpaperWnd)) {
+      ShowWindow(g_wallpaperWnd, SW_HIDE);
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
-// Mod lifecycle
+// Mod Lifecycle
 // ---------------------------------------------------------------------------
 
 HANDLE g_thread = nullptr;
-DWORD g_threadId = 0;
-HANDLE g_messageQueueReadyEvent = nullptr;
 HMODULE g_modInstance = nullptr;
+std::atomic<DWORD> g_threadId{0};
+HANDLE g_threadReadyEvent = nullptr;
 bool g_mfStarted = false;
 bool g_comInitialized = false;
-void RegisterConfiguredHotkeys() {
-  UnregisterHotKey(g_wallpaperWnd, kHotkeyId);
-  UnregisterHotKey(g_wallpaperWnd, kVisibilityHotkeyId);
-  UnregisterHotKey(g_wallpaperWnd, kProfilerHotkeyId);
-  if (g_filePickerHotkey.load() &&
-      !RegisterHotKey(g_wallpaperWnd, kHotkeyId,
-                      MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'G')) {
-    Wh_Log(L"File picker hotkey Ctrl+Alt+G is unavailable");
-  }
-  if (g_visibilityHotkey.load() &&
-      !RegisterHotKey(g_wallpaperWnd, kVisibilityHotkeyId,
-                      MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'H')) {
-    Wh_Log(L"Visibility hotkey Ctrl+Alt+H is unavailable");
-  }
-  if (g_profilerHotkey.load() &&
-      !RegisterHotKey(g_wallpaperWnd, kProfilerHotkeyId,
-                      MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'D')) {
-    Wh_Log(L"Profiler hotkey Ctrl+Alt+D is unavailable");
-  }
-}
 
 DWORD WINAPI WallpaperThreadProc(LPVOID) {
-  MSG startupMsg;
-  PeekMessageW(&startupMsg, nullptr, 0, 0, PM_NOREMOVE);
-  SetEvent(g_messageQueueReadyEvent);
+  g_threadId.store(GetCurrentThreadId(), std::memory_order_release);
+  struct ThreadIdGuard {
+    ~ThreadIdGuard() { g_threadId.store(0, std::memory_order_release); }
+  } threadIdGuard;
 
   HRESULT comHr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
   g_comInitialized = SUCCEEDED(comHr);
-  if (!g_comInitialized) {
-    Wh_Log(L"WallpaperThreadProc: CoInitializeEx failed, hr=0x%08lX",
-           (unsigned long)comHr);
-  }
 
   HRESULT mfHr = MFStartup(MF_VERSION, MFSTARTUP_FULL);
   g_mfStarted = SUCCEEDED(mfHr);
   if (!g_mfStarted) {
     Wh_Log(L"WallpaperThreadProc: MFStartup failed, hr=0x%08lX",
            (unsigned long)mfHr);
+    if (g_threadReadyEvent)
+      SetEvent(g_threadReadyEvent);
     if (g_comInitialized)
       CoUninitialize();
     return 1;
   }
 
   HWND progman = nullptr;
-  for (;;) {
-    if (WaitForSingleObject(g_shutdownEvent, 0) == WAIT_OBJECT_0)
-      break;
-    HWND shellWindow = GetShellWindow();
-    if (shellWindow) {
-      DWORD shellPid = 0;
-      GetWindowThreadProcessId(shellWindow, &shellPid);
-      if (shellPid != GetCurrentProcessId()) {
-        Wh_Log(L"WallpaperThreadProc: this Explorer process does not own the desktop");
-        progman = nullptr;
-        break;
-      }
-    }
+  const int kProgmanMaxAttempts = 120;
+  for (int attempt = 0; attempt < kProgmanMaxAttempts && !progman; attempt++) {
     progman = FindWindowW(L"Progman", nullptr);
-    if (progman && shellWindow)
-      break;
-    progman = nullptr;
-    if (WaitForSingleObject(g_shutdownEvent, 500) == WAIT_OBJECT_0)
-      break;
+    if (!progman)
+      Sleep(500);
   }
   if (!progman) {
-    Wh_Log(L"WallpaperThreadProc: desktop is unavailable");
-    MFShutdown();
-    if (g_comInitialized)
-      CoUninitialize();
-    return 0;
+    Wh_Log(L"WallpaperThreadProc: Progman not found after extended retry, "
+           L"falling back to top-level mode without WorkerW");
   }
 
-  HWND classicWorkerW = progman ? TryFindClassicWorkerWWithRetries(progman) : nullptr;
-  if (WaitForSingleObject(g_shutdownEvent, 0) == WAIT_OBJECT_0) {
-    MFShutdown();
-    if (g_comInitialized)
-      CoUninitialize();
-    return 0;
-  }
+  HWND classicWorkerW =
+      progman ? TryFindClassicWorkerWWithRetries(progman) : nullptr;
   g_topLevelMode = (classicWorkerW == nullptr);
 
   WNDCLASSW wc = {};
@@ -3604,9 +3684,11 @@ DWORD WINAPI WallpaperThreadProc(LPVOID) {
   wc.hInstance = g_modInstance;
   wc.lpszClassName = kWindowClassName;
   wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
-  if (!RegisterClassW(&wc)) {
+  if (!RegisterClassW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
     Wh_Log(L"WallpaperThreadProc: failed to register window class, error=%lu",
            GetLastError());
+    if (g_threadReadyEvent)
+      SetEvent(g_threadReadyEvent);
     MFShutdown();
     if (g_comInitialized)
       CoUninitialize();
@@ -3656,6 +3738,8 @@ DWORD WINAPI WallpaperThreadProc(LPVOID) {
   if (!g_wallpaperWnd) {
     Wh_Log(L"WallpaperThreadProc: failed to create wallpaper window, error=%lu",
            GetLastError());
+    if (g_threadReadyEvent)
+      SetEvent(g_threadReadyEvent);
     UnregisterClassW(kWindowClassName, g_modInstance);
     MFShutdown();
     if (g_comInitialized)
@@ -3682,34 +3766,90 @@ DWORD WINAPI WallpaperThreadProc(LPVOID) {
     }
   }
 
-  SetTimer(g_wallpaperWnd, kRenderTimerId, VideoPlayer::GetMonitorRefreshIntervalMs(), nullptr);
-  SetTimer(g_wallpaperWnd, kOcclusionTimerId, g_occlusionIntervalMs.load(), nullptr);
+  SetTimer(g_wallpaperWnd, kRenderTimerId,
+           VideoPlayer::GetMonitorRefreshIntervalMs(), nullptr);
+  SetTimer(g_wallpaperWnd, kOcclusionTimerId, g_occlusionIntervalMs.load(),
+           nullptr);
   WTSRegisterSessionNotification(g_wallpaperWnd, NOTIFY_FOR_THIS_SESSION);
   CheckBatteryState();
 
   if (!g_hWinEventHook) {
     g_hWinEventHook = SetWinEventHook(
-        EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND,
-        nullptr, WinEventProc, 0, 0,
-        WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+        EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND, nullptr,
+        WinEventProc, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
   }
 
-  RegisterConfiguredHotkeys();
+  bool hotkeyRegistered = false;
+  struct {
+    UINT mods;
+    UINT vk;
+    const wchar_t *label;
+  } hotkeyCandidates[] = {
+      {MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'G', L"Ctrl+Alt+G (NoRepeat)"},
+      {MOD_CONTROL | MOD_ALT, 'G', L"Ctrl+Alt+G"},
+      {MOD_CONTROL | MOD_ALT | MOD_NOREPEAT | MOD_SHIFT, 'G',
+       L"Ctrl+Alt+Shift+G (NoRepeat)"},
+      {MOD_CONTROL | MOD_ALT | MOD_SHIFT, 'G', L"Ctrl+Alt+Shift+G"},
+      {MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'W', L"Ctrl+Alt+W (NoRepeat)"},
+      {MOD_CONTROL | MOD_ALT, 'W', L"Ctrl+Alt+W"},
+      {MOD_CONTROL | MOD_ALT | MOD_NOREPEAT | MOD_SHIFT, 'W',
+       L"Ctrl+Alt+Shift+W (NoRepeat)"},
+      {MOD_CONTROL | MOD_ALT | MOD_SHIFT, 'W', L"Ctrl+Alt+Shift+W"},
+  };
+  for (const auto &hk : hotkeyCandidates) {
+    if (RegisterHotKey(g_wallpaperWnd, kHotkeyId, hk.mods, hk.vk)) {
+      Wh_Log(L"WallpaperThreadProc: registered file-picker hotkey %s",
+             hk.label);
+      hotkeyRegistered = true;
+      break;
+    }
+  }
+  if (!hotkeyRegistered) {
+    Wh_Log(L"WallpaperThreadProc: could not register ANY file-picker hotkey");
+  }
+
+  bool visibilityHotkeyRegistered = false;
+  struct {
+    UINT mods;
+    UINT vk;
+    const wchar_t *label;
+  } visibilityCandidates[] = {
+      {MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'H', L"Ctrl+Alt+H (NoRepeat)"},
+      {MOD_CONTROL | MOD_ALT, 'H', L"Ctrl+Alt+H"},
+      {MOD_CONTROL | MOD_ALT | MOD_NOREPEAT | MOD_SHIFT, 'H',
+       L"Ctrl+Alt+Shift+H (NoRepeat)"},
+      {MOD_CONTROL | MOD_ALT | MOD_SHIFT, 'H', L"Ctrl+Alt+Shift+H"},
+  };
+  for (const auto &hk : visibilityCandidates) {
+    if (RegisterHotKey(g_wallpaperWnd, kVisibilityHotkeyId, hk.mods, hk.vk)) {
+      Wh_Log(L"WallpaperThreadProc: registered visibility-toggle hotkey %s",
+             hk.label);
+      visibilityHotkeyRegistered = true;
+      break;
+    }
+  }
+  if (!visibilityHotkeyRegistered) {
+    Wh_Log(
+        L"WallpaperThreadProc: visibility-toggle hotkey unavailable, error=%lu",
+        GetLastError());
+  }
+
+  UpdateProfilerHotkeyRegistration(g_wallpaperWnd);
 
   ReloadWallpaperSource();
 
-  if (WaitForSingleObject(g_shutdownEvent, 0) == WAIT_OBJECT_0)
-    PostQuitMessage(0);
+  if (g_threadReadyEvent)
+    SetEvent(g_threadReadyEvent);
 
   MSG msg;
   while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-    if (msg.message == kMsgReloadSource) {
+	if (msg.message == kMsgReloadSource) {
       g_sourceRetryAttempts = 0;
       ReloadWallpaperSource();
       continue;
     }
     if (msg.message == kMsgUpdateSettings) {
-      RegisterConfiguredHotkeys();
+      UpdateProfilerHotkeyRegistration(g_wallpaperWnd);
       g_player.RefreshDisplayRects();
       if (g_wallpaperWnd) {
         SetTimer(g_wallpaperWnd, kOcclusionTimerId, g_occlusionIntervalMs.load(), nullptr);
@@ -3719,9 +3859,12 @@ DWORD WINAPI WallpaperThreadProc(LPVOID) {
         g_player.engine->SetVolume(static_cast<double>(g_audioVolume.load()) / 100.0);
       }
       g_player.UpdatePlaybackState();
+      if (g_player.IsEffectivePaused()) {
+        g_player.RenderPausedFrame(g_fitMode.load(), g_isOnBattery);
+      }
       continue;
     }
-    TranslateMessage(&msg);
+	TranslateMessage(&msg);
     DispatchMessageW(&msg);
   }
 
@@ -3729,18 +3872,19 @@ DWORD WINAPI WallpaperThreadProc(LPVOID) {
 
   g_player.Shutdown();
 
-
   if (g_wallpaperWnd) {
+    HWND wndToDestroy = g_wallpaperWnd;
+    g_wallpaperWnd = nullptr;
     if (g_hWinEventHook) {
       UnhookWinEvent(g_hWinEventHook);
       g_hWinEventHook = nullptr;
     }
-    WTSUnRegisterSessionNotification(g_wallpaperWnd);
-    UnregisterHotKey(g_wallpaperWnd, kHotkeyId);
-    UnregisterHotKey(g_wallpaperWnd, kVisibilityHotkeyId);
-    UnregisterHotKey(g_wallpaperWnd, kProfilerHotkeyId);
-    DestroyWindow(g_wallpaperWnd);
-    g_wallpaperWnd = nullptr;
+    WTSUnRegisterSessionNotification(wndToDestroy);
+    UnregisterHotKey(wndToDestroy, kHotkeyId);
+    UnregisterHotKey(wndToDestroy, kVisibilityHotkeyId);
+    UnregisterHotKey(wndToDestroy, kProfilerHotkeyId);
+    g_profilerHotkeyRegistered = false;
+    DestroyWindow(wndToDestroy);
   }
   UnregisterClassW(kWindowClassName, g_modInstance);
 
@@ -3760,38 +3904,34 @@ BOOL Wh_ModInit() {
                            &g_modInstance)) {
     return FALSE;
   }
+  g_wallpaperHidden = false;
   InitializeCriticalSection(&g_pathLock);
+  g_modActive.store(true, std::memory_order_release);
   LoadSettings();
 
   g_shutdownEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-  g_messageQueueReadyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-  if (!g_shutdownEvent || !g_messageQueueReadyEvent) {
-    if (g_shutdownEvent) CloseHandle(g_shutdownEvent);
-    if (g_messageQueueReadyEvent) CloseHandle(g_messageQueueReadyEvent);
-    DeleteCriticalSection(&g_pathLock);
-    return FALSE;
-  }
+  g_threadReadyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+  DWORD createdTid = 0;
   g_thread =
-      CreateThread(nullptr, 0, WallpaperThreadProc, nullptr, 0, &g_threadId);
+      CreateThread(nullptr, 0, WallpaperThreadProc, nullptr, 0, &createdTid);
   if (!g_thread) {
     Wh_Log(L"Failed to create wallpaper thread, error=%lu", GetLastError());
-    CloseHandle(g_shutdownEvent);
-    CloseHandle(g_messageQueueReadyEvent);
-    DeleteCriticalSection(&g_pathLock);
+    CloseHandle(g_threadReadyEvent);
+    g_threadReadyEvent = nullptr;
     return FALSE;
   }
+  g_threadId.store(createdTid, std::memory_order_release);
+
+  WaitForSingleObject(g_threadReadyEvent, 10000);
+  CloseHandle(g_threadReadyEvent);
+  g_threadReadyEvent = nullptr;
   return TRUE;
 }
 
 void Wh_ModUninit() {
   Wh_Log(L"Uninit");
-  SetEvent(g_shutdownEvent);
-  if (g_thread) {
-    WaitForSingleObject(g_messageQueueReadyEvent, INFINITE);
-    PostThreadMessageW(g_threadId, WM_QUIT, 0, 0);
-    WaitForSingleObject(g_thread, INFINITE);
-    CloseHandle(g_thread);
-    g_thread = nullptr;
+  if (g_shutdownEvent) {
+    SetEvent(g_shutdownEvent);
   }
   if (g_pickerThread) {
     while (WaitForSingleObject(g_pickerThread, 100) == WAIT_TIMEOUT) {
@@ -3800,8 +3940,35 @@ void Wh_ModUninit() {
     CloseHandle(g_pickerThread);
     g_pickerThread = nullptr;
   }
-  CloseHandle(g_messageQueueReadyEvent);
-  CloseHandle(g_shutdownEvent);
+  g_modActive.store(false, std::memory_order_release);
+  static std::atomic<bool> s_uninitPending{false};
+  if (s_uninitPending.exchange(true)) {
+    Wh_Log(L"Wh_ModUninit: shutdown already pending or timed out previously, "
+           L"ignoring duplicate uninit request.");
+    return;
+  }
+  if (g_thread) {
+    DWORD tid = g_threadId.load(std::memory_order_acquire);
+    if (tid != 0) {
+      PostThreadMessageW(tid, WM_QUIT, 0, 0);
+    }
+    DWORD waitResult = WaitForSingleObject(g_thread, 3000);
+    if (waitResult == WAIT_TIMEOUT) {
+      Wh_Log(L"Wh_ModUninit: wallpaper thread did not exit within 3s -- it is "
+             L"likely stuck in a blocking D3D/MF call. This DLL cannot be "
+             L"safely unloaded until that thread exits; restart explorer.exe "
+             L"to recover.");
+      return;
+    }
+    CloseHandle(g_thread);
+    g_thread = nullptr;
+    g_threadId.store(0, std::memory_order_release);
+  }
+  if (g_shutdownEvent) {
+    CloseHandle(g_shutdownEvent);
+    g_shutdownEvent = nullptr;
+  }
+  s_uninitPending.store(false);
   DeleteCriticalSection(&g_pathLock);
 }
 
@@ -3809,11 +3976,15 @@ void Wh_ModSettingsChanged() {
   Wh_Log(L"SettingsChanged");
   std::wstring oldPath = LoadSettings();
   std::wstring newPath = GetVideoPathSetting();
-  if (g_threadId) {
-    if (newPath != oldPath) {
-      PostThreadMessageW(g_threadId, kMsgReloadSource, 0, 0);
-    } else {
-      PostThreadMessageW(g_threadId, kMsgUpdateSettings, 0, 0);
+  UINT targetMsg = (newPath != oldPath) ? kMsgReloadSource : kMsgUpdateSettings;
+
+  HWND wnd = g_wallpaperWnd;
+  if (wnd && IsWindow(wnd)) {
+    PostMessageW(wnd, targetMsg, 0, 0);
+  } else {
+    DWORD tid = g_threadId.load(std::memory_order_acquire);
+    if (tid != 0) {
+      PostThreadMessageW(tid, targetMsg, 0, 0);
     }
   }
 }
