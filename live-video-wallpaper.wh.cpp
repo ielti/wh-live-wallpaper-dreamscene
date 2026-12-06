@@ -2,7 +2,7 @@
 // @id              live-video-wallpaper
 // @name            Live Video Wallpaper
 // @description     Play local videos directly on your desktop like classic Windows DreamScene using hardware-accelerated Media Foundation rendering.
-// @version         1.1.2-ext
+// @version         1.1.2-ext.1
 // @author          AKS HAY
 // @github          sysakshay
 // @twitter         iamtouchingyou
@@ -1787,12 +1787,12 @@ struct VideoPlayer {
   ComPtr<ID3D11Texture2D> renderTarget;
   ComPtr<ID3D11RenderTargetView> renderTargetRTV;
   ComPtr<ID3D11RenderTargetView> tempRTV;
-  ID3D11Texture2D *tempRTVTex = nullptr;
+  ComPtr<ID3D11Texture2D> tempRTVTex;
 
   void ResetRTVs() {
     renderTargetRTV.Reset();
     tempRTV.Reset();
-    tempRTVTex = nullptr;
+    tempRTVTex.Reset();
   }
 
   enum class TransferMode { Unknown, DirectBackBuffer, OffscreenFallback };
@@ -2184,6 +2184,8 @@ struct VideoPlayer {
       if (boundHwnd)
         KillTimer(boundHwnd, kRenderTimerId);
     } else if (wantsPlay) {
+      lastSuccessTickMs = GetTickCount64();
+      canPlayTickMs = lastSuccessTickMs;
       engine->Play();
       if (boundHwnd) {
         SetTimer(boundHwnd, kRenderTimerId, GetMonitorRefreshIntervalMs(), nullptr);
@@ -2390,7 +2392,6 @@ struct VideoPlayer {
   UINT tickCallCount = 0;
   UINT tickSuccessCount = 0;
   ULONGLONG lastTickLogMs = 0;
-  ULONGLONG lastDropFpsTick = 0;
   ULONGLONG lastSuccessTickMs = 0;
   LONGLONG lastPresentedQpc = 0;
 
@@ -2808,7 +2809,6 @@ bool clone = g_cloneDisplays.load() && displayRects.size() > 1;
     tickCallCount = 0;
     tickSuccessCount = 0;
     lastTickLogMs = 0;
-    lastDropFpsTick = 0;
     lastSuccessTickMs = 0;
 	lastPresentedQpc = 0;
   }
@@ -3311,8 +3311,7 @@ VOID CALLBACK WinEventProc(HWINEVENTHOOK hWinEventHook, DWORD event, HWND hwnd,
   (void)dwmsEventTime;
   if (!g_wallpaperWnd)
     return;
-  if (event == EVENT_SYSTEM_FOREGROUND || event == EVENT_SYSTEM_MINIMIZEEND ||
-      event == EVENT_SYSTEM_MINIMIZESTART) {
+  if (event == EVENT_SYSTEM_FOREGROUND || event == EVENT_SYSTEM_MINIMIZEEND) {
     bool covered = IsDesktopFullyCovered(true);
     g_player.SetPausedForFullscreen(covered);
   }
@@ -3559,6 +3558,16 @@ DWORD WINAPI FilePickerThreadProc(LPVOID param) {
   ofn.nMaxFile = ARRAYSIZE(fileBuffer);
   ofn.lpstrTitle = L"Pick a video for your wallpaper";
   ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+
+  wchar_t initialDir[MAX_PATH * 2] = {};
+  std::wstring currentVideo = GetVideoPathSetting();
+  if (!currentVideo.empty()) {
+    wcsncpy(initialDir, currentVideo.c_str(), ARRAYSIZE(initialDir) - 1);
+    initialDir[ARRAYSIZE(initialDir) - 1] = L'\0';
+    if (PathRemoveFileSpecW(initialDir) && PathFileExistsW(initialDir)) {
+      ofn.lpstrInitialDir = initialDir;
+    }
+  }
 
   BOOL picked = GetOpenFileNameW(&ofn);
   if (tempOwner)
@@ -3916,10 +3925,17 @@ BOOL Wh_ModInit() {
       CreateThread(nullptr, 0, WallpaperThreadProc, nullptr, 0, &createdTid);
   if (!g_thread) {
     Wh_Log(L"Failed to create wallpaper thread, error=%lu", GetLastError());
-    CloseHandle(g_threadReadyEvent);
-    g_threadReadyEvent = nullptr;
+    if (g_threadReadyEvent) {
+        CloseHandle(g_threadReadyEvent);
+        g_threadReadyEvent = nullptr;
+    }
+    if (g_shutdownEvent) {
+        CloseHandle(g_shutdownEvent);
+        g_shutdownEvent = nullptr;
+    }
+    DeleteCriticalSection(&g_pathLock);
     return FALSE;
-  }
+}
   g_threadId.store(createdTid, std::memory_order_release);
 
   WaitForSingleObject(g_threadReadyEvent, 10000);
