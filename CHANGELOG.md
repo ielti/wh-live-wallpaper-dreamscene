@@ -4,6 +4,22 @@ All notable changes to the **Live Video Wallpaper** Windhawk mod will be documen
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.2-ext.1] - 2026-12-06
+
+### ⚡ Instant Resume After Minimize
+- Re-arms the render timer immediately in `UpdatePlaybackState()` upon unpausing and triggers an uncached occlusion check on `EVENT_SYSTEM_MINIMIZEEND`, eliminating post-minimize playback delays and false stall recoveries.
+
+### 🛡️ RTV Cache Lifetime Safety
+- Replaces raw pointer comparison with a `ComPtr<ID3D11Texture2D>` (`tempRTVTex`) and clears it in `ResetRTVs()`, preventing stale RenderTargetView reuse if a new texture reuses a freed memory address.
+
+### 🚀 Startup Failure Cleanup
+- Properly closes `g_threadReadyEvent`, `g_shutdownEvent`, and deletes `g_pathLock` if `CreateThread` fails in `Wh_ModInit()`, preventing handle and `CRITICAL_SECTION` leaks.
+
+### 📂 File Picker Initial Directory
+- Automatically opens the `Ctrl+Alt+G` file dialog in the currently active wallpaper's directory via `lpstrInitialDir`.
+
+---
+
 ## [1.1.2-ext] - 2026-12-04
 
 ### ❄️ Cold-Boot, Swap Chain & First-Frame Reliability
