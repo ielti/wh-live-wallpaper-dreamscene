@@ -1,7 +1,7 @@
 # 🎥 Live Video Wallpaper for Windhawk - DreamScene Look (`wh-live-wallpaper-dreamscene`)
 
 > **Hardware-Accelerated Live Desktop Wallpaper for Windows 10 & 11**  
-> Play local videos directly on your Windows desktop like classic Windows DreamScene, using zero-copy GPU decoding (`Media Foundation` + `Direct3D 11`) with a built-in real-time performance profiler.
+> Play local videos directly on your desktop like classic Windows DreamScene, using zero-copy GPU decoding (`Media Foundation` + `Direct3D 11`) with a built-in real-time performance profiler.
 
 [![Original Author: AKS HAY](https://img.shields.io/badge/Author-AKS%20HAY-blue.svg?style=for-the-badge)](https://github.com/sysakshay) [![Maintainer: LT](https://img.shields.io/badge/Maintainer-ielti-purple.svg?style=for-the-badge)](https://github.com/ielti) [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-green.svg?style=for-the-badge)](LICENSE) [![Platform: Windhawk](https://img.shields.io/badge/Platform-Windhawk-orange.svg?style=for-the-badge)](https://windhawk.net/)
 
@@ -132,6 +132,13 @@ In the Windhawk **Settings** tab for this mod, you can customize the following o
 * **Virtual-Desktop SwapChain with Per-Monitor Composition:** Uses a single virtual-desktop DXGI flip-model swap chain while dynamically mapping per-monitor bounds (`EnumDisplayMonitors`) to support independent `Clone` scaling, gap clearing on uneven monitor setups, and per-monitor occlusion regions.
 
 ---
+
+## `Update Now` v1.1.2-ext.1 (Hotfix & Stability)
+
+- **Instant Resume After Minimize:** Re-arms the render timer immediately in `UpdatePlaybackState()` upon unpausing and triggers an uncached occlusion check on `EVENT_SYSTEM_MINIMIZEEND`, eliminating post-minimize playback delays and false stall recoveries.
+- **RTV Cache Lifetime Safety:** Replaces raw pointer comparison with a `ComPtr<ID3D11Texture2D>` (`tempRTVTex`) and clears it in `ResetRTVs()`, preventing stale RenderTargetView reuse if a new texture reuses a freed memory address.
+- **Startup Failure Cleanup:** Properly closes `g_threadReadyEvent`, `g_shutdownEvent`, and deletes `g_pathLock` if `CreateThread` fails in `Wh_ModInit()`, preventing handle and `CRITICAL_SECTION` leaks.
+- **File Picker Initial Directory:** Automatically opens the `Ctrl+Alt+G` file dialog in the currently active wallpaper's directory via `lpstrInitialDir`.
 
 ## 🆕 What's New in This Patched Fork (`v1.1.2-ext`)
 
